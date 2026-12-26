@@ -1,0 +1,135 @@
+-------------------------------------------------------------------------------
+-- Title      : WardRV CPU
+-- Project    : Bedlam
+-------------------------------------------------------------------------------
+-- File       : cpu_wrapper.vhd
+-- Author     : Mathieu Rosiere
+-- Company    :
+-- Created    : 2026-05-10
+-- Last update: 2026-05-10
+-- Platform   :
+-- Standard   : VHDL'93/02
+-------------------------------------------------------------------------------
+-- Description: Bedlam's WardRV CPU and optional RISC-V debug module.
+-------------------------------------------------------------------------------
+-- Copyright (c) 2026
+-------------------------------------------------------------------------------
+-- Modified for Bedlam: WardRV is the only supported processor; safety and
+-- fault-injection interfaces have been removed.
+-------------------------------------------------------------------------------
+
+library IEEE;
+use     IEEE.STD_LOGIC_1164.ALL;
+use     IEEE.numeric_std.ALL;
+
+library asylum;
+use     asylum.sbi_pkg.all;
+use     asylum.WardRV_pkg.all;
+use     asylum.WardRV_debug_pkg.all;
+use     asylum.jtag_pkg.all;
+
+entity cpu_wrapper is
+  generic (
+    HARTID           : std_logic_vector(31 downto 0) := x"00000000"
+   ;DEBUG_ENABLE     : boolean  := false -- WardRV_fsm only : debug unit WardRV_debug (RISC-V Debug Spec), its TAP
+   ;IDCODE_VALUE     : std_logic_vector(31 downto 0) := x"10000001" -- IDCODE of the TAP (DEBUG_ENABLE)
+  );
+  port   (
+    clk_i            : in    std_logic;
+    cke_i            : in    std_logic;
+    arst_b_i         : in    std_logic; -- asynchronous reset
+
+    -- Instructions
+    ics_o            : out   std_logic;
+    iaddr_o          : out   std_logic_vector;
+    idata_i          : in    std_logic_vector;
+
+    -- Bus
+    sbi_ini_o        : out   sbi_ini_t;
+    sbi_tgt_i        : in    sbi_tgt_t;
+
+    -- To/From IT Ctrl
+    interrupt_i      : in    std_logic;
+    interrupt_ack_o  : out   std_logic;
+
+    -- Debug unit (DEBUG_ENABLE) : JTAG pins, power-on reset of the debug
+    -- unit (not the CPU reset), ndmreset (request to reset the CPU and its SoC)
+    dbg_arst_b_i     : in    std_logic := '1';
+    jtag_ini_i       : in    jtag_ini_t;
+    jtag_tgt_o       : out   jtag_tgt_t;
+    ndmreset_o       : out   std_logic
+    );
+
+end entity cpu_wrapper;
+
+architecture rtl of cpu_wrapper is
+
+  -- Core <-> Debug Module
+  signal dbg_hart_req : dbg_hart_req_t;
+  signal dbg_mem_ini  : dmem_ini_t;
+  signal dbg_mem_tgt  : dmem_tgt_t;
+begin
+  cpu_WardRV_fsm : entity asylum.sbi_WardRV_fsm
+    generic map (
+      HARTID               => HARTID,
+      RESET_ADDR           => x"00000000",
+      IADDR_WIDTH          => iaddr_o'length,
+      IADDR_ALIGN_BITS     => 2, -- Word-aligned instructions
+      DEBUG_ENABLE         => DEBUG_ENABLE
+     )
+    port map (
+      clk_i                => clk_i,
+      cke_i                => cke_i,
+      arstn_i              => arst_b_i,
+
+      -- Instructions
+      ics_o                => ics_o,
+      iaddr_o              => iaddr_o,
+      idata_i              => idata_i,
+
+      -- Bus
+      sbi_ini_o            => sbi_ini_o,
+      sbi_tgt_i            => sbi_tgt_i,
+
+      -- To/From IT Ctrl
+      interrupt_i          => interrupt_i,
+      interrupt_ack_o      => interrupt_ack_o,
+
+      -- Debug
+      dbg_hart_req_i       => dbg_hart_req,
+      dbg_mem_ini_o        => dbg_mem_ini,
+      dbg_mem_tgt_i        => dbg_mem_tgt
+    );
+
+  -- Debug unit : TAP, DTM and Debug Module (program buffer 2, data 2, no
+  -- system bus access, no TRST*). Power-on reset dbg_arst_b_i, the CPU reset
+  -- is its hart reset
+  gen_debug : if DEBUG_ENABLE generate
+    ins_WardRV_debug : entity asylum.WardRV_debug
+      generic map (
+        IDCODE_VALUE         => IDCODE_VALUE,
+        TRST_ENABLE          => false
+       )
+      port map (
+        jtag_ini_i           => jtag_ini_i,
+        jtag_tgt_o           => jtag_tgt_o,
+        clk_i                => clk_i,
+        arst_b_i             => dbg_arst_b_i,
+        hart_rst_b_i         => arst_b_i,
+        dbg_hart_req_o       => dbg_hart_req,
+        dbg_mem_ini_i        => dbg_mem_ini,
+        dbg_mem_tgt_o        => dbg_mem_tgt,
+        ndmreset_o           => ndmreset_o,
+        sba_dmem_ini_o       => open
+      );
+  end generate gen_debug;
+
+  -- No debug unit : a wire in the JTAG chain, TDO never driven
+  gen_debug_b : if not DEBUG_ENABLE generate
+    dbg_hart_req <= DBG_HART_REQ_NULL;
+    dbg_mem_tgt  <= DMEM_TGT_NULL;
+    jtag_tgt_o   <= (tdo => jtag_ini_i.tdi, tdo_en => '0');
+    ndmreset_o   <= '0';
+  end generate gen_debug_b;
+
+end architecture rtl;

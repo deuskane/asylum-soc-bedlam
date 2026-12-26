@@ -1,0 +1,2 @@
+default:
+lint_ghdl_synth:
