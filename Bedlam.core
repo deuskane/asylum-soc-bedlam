@@ -1,20 +1,59 @@
 CAPI=2:
 
-name : asylum:soc:Bedlam:1.0.0
-description : Bedlam SoC with a single WardRV hart and PicoSoC peripherals
+#-----------------------------------------------------------------------------
+# Title      : Bedlam SOC Core file
+# Project    : Asylum
+#-----------------------------------------------------------------------------
+# File       : Bedlam.core
+# Author     : mrosiere
+#-----------------------------------------------------------------------------
+# Description: 
+#-----------------------------------------------------------------------------
+# Copyright (c) 2026
+#-----------------------------------------------------------------------------
+# Revisions  :
+# Date        Version  Author   Description
+# 2026-12-26  0.0.0    mrosiere Created
+#-----------------------------------------------------------------------------
 
-generators:
+name        : asylum:soc:Bedlam:1.0.0
+description : Bedlam SoC
+
+#=========================================
+generate:
+#=========================================
   gen_wardrv_user_identity:
     generator: rvcc_gen
     parameters:
-      file: esw/demo/user_identity.c
-      type: c
-      entity: ROM_user
-      cflags: -Iesw/include --verbose
-      logical_name: asylum
+      file         : esw/demo/user_identity.c
+      type         : c
+      entity       : ROM_user
+      cflags       : -Iesw/include --verbose
+      logical_name : asylum
 
+#=========================================
+scripts:
+#=========================================
+
+  #---------------------------------------
+  # pre_run hook of lint_ghdl_synth_* (cwd = work_root)
+  #---------------------------------------
+  ghdl_synth :
+    cmd : [bash, ghdl_synth.sh]
+
+  #---------------------------------------
+  # pre_run hook of syn_* (cwd = work_root)
+  #---------------------------------------
+  yosys_synth :
+    cmd : [bash, yosys_synth.sh]
+    
+#=========================================
 filesets:
+#=========================================
+
+  #---------------------------------------
   files_hdl:
+  #---------------------------------------
     files:
       - hdl/cpu_wrapper.vhd
       - hdl/PicoSoC_pkg.vhd
@@ -48,12 +87,19 @@ filesets:
       - ">=asylum:component:ram:1.2.0"
       - ">=asylum:processor:WardRV:1.8.15"
 
+  #---------------------------------------
   syn:
+  #---------------------------------------
     depend:
       - asylum:utils:ghdl_synth
 
+#=========================================
 targets:
+#=========================================
+
+  #---------------------------------------
   default:
+  #---------------------------------------
     description: Bedlam SoC, WardRV firmware and default configuration
     filesets:
       - files_hdl
@@ -62,7 +108,9 @@ targets:
     generate:
       - gen_wardrv_user_identity
 
+  #---------------------------------------
   lint_ghdl_synth:
+  #---------------------------------------
     description: Analyze and synthesize-check Bedlam_top with GHDL
     filesets:
       - files_hdl
