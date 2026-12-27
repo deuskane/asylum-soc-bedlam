@@ -16,7 +16,7 @@ CAPI=2:
 # 2026-12-26  0.0.0    mrosiere Created
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:1.0.0
+name        : asylum:soc:Bedlam:0.0.0
 description : Bedlam SoC
 
 #=========================================
