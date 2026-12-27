@@ -1,2 +1,3 @@
-default:
-lint_ghdl_synth:
+default         : Bedlam SoC, WardRV firmware and default configuration
+lint_ghdl_synth : Analyze and synthesize-check Bedlam_top with GHDL
+
