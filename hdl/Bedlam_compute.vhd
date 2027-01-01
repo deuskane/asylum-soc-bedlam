@@ -10,7 +10,8 @@
 --              its interrupt controller and its software interrupt register :
 --              a hart writes 1 in the register of another one to interrupt it.
 --              One local bus, one access at a time. An access to another
---              cluster leaves through sbi_ini_o.
+--              cluster leaves through sbi_ini_o. The other clusters access
+--              every target of this one through sbi_ini_i.
 --              The cluster is at CLUSTER_X, CLUSTER_Y on the grid : the harts
 --              read this place in two registers.
 --              A mailbox per face (north, south, west, east) : bytes to and
@@ -32,6 +33,7 @@
 --                               cluster, in the addresses and in two registers.
 --                               The accesses to the other clusters do not use the
 --                               local bus
+-- 2027-01-01  1.4      mrosiere Input for the accesses of the other clusters
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -78,6 +80,12 @@ entity Bedlam_compute is
     ;sbi_ini_o        : out sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_i        : in  sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
+
+    -- From the other clusters. Every access is for this cluster : only the
+    -- offset of the address is decoded
+    ;sbi_ini_i        : in  sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                      wdata(SBI_DATA_WIDTH   -1 downto 0)) := BEDLAM_SBI_INI_NULL
+    ;sbi_tgt_o        : out sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
 
     -- Links with the neighbors, one per face (BEDLAM_NORTH, ...). A face
     -- without neighbor stays open
@@ -150,10 +158,13 @@ architecture rtl of Bedlam_compute is
                                                                     wdata(SBI_DATA_WIDTH     -1 downto 0));
   signal   master_tgts           : sbi_tgts_t(NB_MASTER-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
 
-  -- Masters -> local bus
-  signal   local_inis            : sbi_inis_t(NB_MASTER-1 downto 0)(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
+  -- Masters, and last the other clusters -> local bus
+  constant LOCAL_IN              : natural  := NB_MASTER;
+  constant NB_LOCAL              : positive := LOCAL_IN+1;
+
+  signal   local_inis            : sbi_inis_t(NB_LOCAL -1 downto 0)(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
                                                                     wdata(SBI_DATA_WIDTH     -1 downto 0));
-  signal   local_tgts            : sbi_tgts_t(NB_MASTER-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   local_tgts            : sbi_tgts_t(NB_LOCAL -1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
 
   -- Masters -> other clusters
   signal   out_inis              : sbi_inis_t(NB_MASTER-1 downto 0)(addr (BEDLAM_ADDR_WIDTH  -1 downto 0),
@@ -302,6 +313,16 @@ begin  -- architecture rtl
   end generate gen_master;
 
   -----------------------------------------------------------------------------
+  -- From the other clusters
+  -----------------------------------------------------------------------------
+  local_inis(LOCAL_IN).cs    <= sbi_ini_i.cs;
+  local_inis(LOCAL_IN).re    <= sbi_ini_i.re;
+  local_inis(LOCAL_IN).we    <= sbi_ini_i.we;
+  local_inis(LOCAL_IN).addr  <= sbi_ini_i.addr(BEDLAM_OFFSET_WIDTH-1 downto 0);
+  local_inis(LOCAL_IN).wdata <= sbi_ini_i.wdata;
+  sbi_tgt_o                  <= local_tgts(LOCAL_IN);
+
+  -----------------------------------------------------------------------------
   -- Local bus. Round-robin : every master gets its turn, whatever the accesses
   -- of the others. Its internal default slave answers the offsets without
   -- target (reads 0)
@@ -309,7 +330,7 @@ begin  -- architecture rtl
   ins_icn : sbi_icn
     generic map
     (NAME                   => "ICN_COMPUTE"
-    ,NB_MASTER              => NB_MASTER
+    ,NB_MASTER              => NB_LOCAL
     ,MASTER_SEL             => "roundrobin"
     ,NB_TARGET              => NB_TARGET
     ,TARGET_SEL             => "or"
@@ -329,8 +350,9 @@ begin  -- architecture rtl
     );
 
   -----------------------------------------------------------------------------
-  -- To the other clusters, one access at a time. Not through the local bus : a
-  -- hart that waits for another cluster does not stop it
+  -- To the other clusters, one access at a time. Not through the local bus :
+  -- two clusters that access each other would both keep their local bus, and
+  -- wait for the one of the other forever
   -----------------------------------------------------------------------------
   ins_out : sbi_icn_mux_mst
     generic map

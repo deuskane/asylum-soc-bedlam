@@ -12,16 +12,17 @@
 --              west (0,1) - middle (1,1) - east (2,1)
 --                                 |
 --                            south (1,0)
---              Every hart runs esw/test/test_mesh.c : north and south exchange
---              bytes through the middle, and west and east at the same time.
---              The verdicts are written on the bus of each cluster. The bus of
---              the connectivity cluster is not connected.
+--              One bus between the clusters : each compute cluster accesses the
+--              other ones and the middle. Every hart runs esw/test/test_mesh_link.c
+--              or test_mesh_bus.c, and writes its verdict at a place of the
+--              grid without cluster.
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-01  1.1      mrosiere Bus between the clusters
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -32,6 +33,7 @@ context uvvm_util.uvvm_util_context;
 
 library asylum;
 use     asylum.sbi_pkg.all;
+use     asylum.icn_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 entity tb_Bedlam_mesh is
@@ -70,10 +72,28 @@ architecture sim of tb_Bedlam_mesh is
     ,BEDLAM_WEST  => 1
     ,BEDLAM_EAST  => 1);
 
+  -- Bus : the targets are the compute clusters, and last the middle
+  constant MIDDLE        : natural  := BEDLAM_NB_FACE;
+  constant NB_TARGET     : positive := MIDDLE+1;
+
+  constant C_CLUSTER_BA  : sbi_addrs_t(NB_TARGET-1 downto 0)(BEDLAM_ADDR_WIDTH-1 downto 0) :=
+    (BEDLAM_NORTH => x"12000000"
+    ,BEDLAM_SOUTH => x"10000000"
+    ,BEDLAM_WEST  => x"01000000"
+    ,BEDLAM_EAST  => x"21000000"
+    ,MIDDLE       => x"11000000");
+
   signal   clk           : std_logic  := '0';
   signal   clk_ena       : boolean    := true;
   signal   arst_b        : std_logic  := '0';
   signal   verdicts      : verdicts_t := (others => C_RUNNING);
+
+  signal   master_inis   : sbi_inis_t(BEDLAM_NB_FACE-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                                                 wdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   master_tgts   : sbi_tgts_t(BEDLAM_NB_FACE-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   target_inis   : sbi_inis_t(NB_TARGET-1      downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                                                 wdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   target_tgts   : sbi_tgts_t(NB_TARGET-1      downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
 
   -- Links of the middle
   signal   link_tx_ini   : bedlam_link_inis_t;
@@ -86,14 +106,37 @@ begin
   clock_generator(clk, clk_ena, C_CLK_PERIOD, "TB Clock");
 
   -----------------------------------------------------------------------------
+  -- Bus between the clusters. Its internal default slave answers the verdicts
+  -----------------------------------------------------------------------------
+  ins_icn : sbi_icn
+    generic map
+    (NAME                   => "ICN_MESH"
+    ,NB_MASTER              => BEDLAM_NB_FACE
+    ,MASTER_SEL             => "roundrobin"
+    ,NB_TARGET              => NB_TARGET
+    ,TARGET_ID              => C_CLUSTER_BA
+    ,TARGET_ADDR_WIDTH      => (NB_TARGET-1 downto 0 => BEDLAM_ADDR_WIDTH - 2*BEDLAM_XY_WIDTH)
+    ,TARGET_ADDR_ENCODING   => "binary"
+    )
+    port map
+    (clk_i                  => clk
+    ,cke_i                  => '1'
+    ,arst_b_i               => arst_b
+    ,sbi_inis_i             => master_inis
+    ,sbi_tgts_o             => master_tgts
+    ,sbi_inis_o             => target_inis
+    ,sbi_tgts_i             => target_tgts
+    );
+
+  -----------------------------------------------------------------------------
   -- Middle
   -----------------------------------------------------------------------------
   ins_connectivity : Bedlam_connectivity
     port map
     (clk_i            => clk
     ,arst_b_i         => arst_b
-    ,sbi_ini_i        => (cs => '0', re => '0', we => '0', addr => (BEDLAM_ADDR_WIDTH-1 downto 0 => '0'), wdata => (SBI_DATA_WIDTH-1 downto 0 => '0'))
-    ,sbi_tgt_o        => open
+    ,sbi_ini_i        => target_inis(MIDDLE)
+    ,sbi_tgt_o        => target_tgts(MIDDLE)
     ,its_o            => open
     ,link_tx_ini_o    => link_tx_ini
     ,link_tx_tgt_i    => link_tx_tgt
@@ -126,8 +169,6 @@ begin
   -- One compute cluster per side
   -----------------------------------------------------------------------------
   gen_compute : for side in 0 to BEDLAM_NB_FACE-1 generate
-    signal sbi_ini    : sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
-                                  wdata(SBI_DATA_WIDTH   -1 downto 0));
     signal tx_ini     : bedlam_link_inis_t;
     signal tx_tgt     : bedlam_link_tgts_t := (others => BEDLAM_LINK_TGT_NULL);
     signal rx_ini     : bedlam_link_inis_t := (others => BEDLAM_LINK_INI_NULL);
@@ -144,8 +185,10 @@ begin
       (clk_i            => clk
       ,arst_b_i         => arst_b
       ,its_i            => (others => '0')
-      ,sbi_ini_o        => sbi_ini
-      ,sbi_tgt_i        => (ready => '1', rdata => (SBI_DATA_WIDTH-1 downto 0 => '0'), info => (name => to_sbi_name("EXT")))
+      ,sbi_ini_o        => master_inis(side)
+      ,sbi_tgt_i        => master_tgts(side)
+      ,sbi_ini_i        => target_inis(side)
+      ,sbi_tgt_o        => target_tgts(side)
       ,link_tx_ini_o    => tx_ini
       ,link_tx_tgt_i    => tx_tgt
       ,link_rx_ini_i    => rx_ini
@@ -161,10 +204,9 @@ begin
 
     p_verdict : process (clk)
     begin
-      if rising_edge(clk) and sbi_ini.cs = '1' and sbi_ini.we = '1'
+      if rising_edge(clk) and master_inis(side).cs = '1' and master_inis(side).we = '1' and master_inis(side).addr = C_VERDICT
       then
-        check_value(sbi_ini.addr, C_VERDICT, TB_ERROR, "Write on the bus of cluster " & to_string(side), C_TB_SCOPE);
-        verdicts(side) <= sbi_ini.wdata;
+        verdicts(side) <= master_inis(side).wdata;
       end if;
     end process p_verdict;
   end generate gen_compute;

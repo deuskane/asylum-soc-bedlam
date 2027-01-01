@@ -2,12 +2,11 @@
 // Title      : Test of the links between clusters
 // Project    : Bedlam
 //-----------------------------------------------------------------------------
-// File       : test_mesh.c
+// File       : test_mesh_link.c
 // Author     : mrosiere
 //-----------------------------------------------------------------------------
 // Description:
-// Four compute clusters around a connectivity cluster (tb_Bedlam_mesh), that is
-// at MIDDLE, MIDDLE on the grid. Each one finds its side from its place, and
+// Four compute clusters around a connectivity cluster (tb_Bedlam_mesh). Each one
 // exchanges bytes with the cluster of the other side, through the connectivity
 // cluster. Its other faces have no neighbor
 //-----------------------------------------------------------------------------
@@ -19,9 +18,9 @@
 //-----------------------------------------------------------------------------
 
 #include "link.h"
+#include "mesh.h"
 #include "test.h"
 
-#define MIDDLE    1
 #define NB_BYTE   64
 #define DEPTH     4                            // TX FIFO
 
@@ -29,9 +28,7 @@
 
 void main(void)
 {
-  uint8_t side = (cluster_y() > MIDDLE) ? LINK_NORTH :
-                 (cluster_y() < MIDDLE) ? LINK_SOUTH :
-                 (cluster_x() < MIDDLE) ? LINK_WEST  : LINK_EAST;
+  uint8_t side = mesh_side();
   uint8_t face = LINK_OPPOSITE(side);          // Towards the connectivity cluster
   uint8_t nb_tx = 0;
   uint8_t nb_rx = 0;

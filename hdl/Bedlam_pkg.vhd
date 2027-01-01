@@ -96,6 +96,17 @@ package Bedlam_pkg is
   constant BEDLAM_IT_TIMER             : natural  := 3;
 
   -----------------------------------------------------------------------------
+  -- Input of a cluster that no other one accesses
+  -----------------------------------------------------------------------------
+  constant BEDLAM_SBI_INI_NULL         : sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                                   wdata(SBI_DATA_WIDTH   -1 downto 0)) :=
+    (cs    => '0'
+    ,re    => '0'
+    ,we    => '0'
+    ,addr  => (BEDLAM_ADDR_WIDTH-1 downto 0 => '0')
+    ,wdata => (SBI_DATA_WIDTH   -1 downto 0 => '0'));
+
+  -----------------------------------------------------------------------------
   -- Links : a cluster has four faces. On each face, an AXI-Stream goes to the
   -- neighbor (tx) and another one comes from it (rx).
   -- Neighbors : north Y+1, south Y-1, west X-1, east X+1
@@ -146,6 +157,12 @@ component Bedlam_compute is
     ;sbi_ini_o        : out sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_i        : in  sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
+
+    -- From the other clusters. Every access is for this cluster : only the
+    -- offset of the address is decoded
+    ;sbi_ini_i        : in  sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                      wdata(SBI_DATA_WIDTH   -1 downto 0)) := BEDLAM_SBI_INI_NULL
+    ;sbi_tgt_o        : out sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
 
     -- Links with the neighbors, one per face (BEDLAM_NORTH, ...). A face
     -- without neighbor stays open

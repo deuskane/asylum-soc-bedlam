@@ -48,6 +48,18 @@
 // RAM shared by the harts : LOCAL_BASE+0x400000, placed by link.ld
 
 //--------------------------------------
+// Connectivity cluster : offset of each peripheral, after CLUSTER_BASE(x,y)
+//--------------------------------------
+#define CONNECTIVITY_GPIO       0x00    // + 4 * bank
+#define CONNECTIVITY_UART       0x10
+#define CONNECTIVITY_SPI        0x20
+#define CONNECTIVITY_I2C        0x30
+#define CONNECTIVITY_TIMER      0x40
+#define CONNECTIVITY_PWM        0x50
+#define CONNECTIVITY_CRC        0x60
+#define CONNECTIVITY_SPINLOCK   0x70
+
+//--------------------------------------
 // Lines of the GIC of each hart
 //--------------------------------------
 #define GIC_ITS_MSK         0x3F        // Inputs of the cluster

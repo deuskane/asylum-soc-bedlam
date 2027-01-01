@@ -24,6 +24,8 @@
     test_check(_STEP_,PORT_RD(_ADDR_,0) == 0x80+(_STEP_));  \
   } while (0)
 
+static volatile uint32_t word;                 // At the offset 0x400000, cleared by start.S
+
 void main(void)
 {
   // Offsets of targets, in other clusters : this one is at X = 5, Y = 10
@@ -38,6 +40,9 @@ void main(void)
   ext_check(7,0xFF7FFFFF);
   ext_check(8,0xA52AAAAA);
   ext_check(9,0x5B555555);
+
+  // Nothing was written here
+  test_check(10,word == 0);
 
   test_pass();
 }

@@ -81,6 +81,7 @@ begin
     ,its_i            => (others => '0')
     ,sbi_ini_o        => sbi_ini
     ,sbi_tgt_i        => sbi_tgt
+    ,sbi_tgt_o        => open
     ,jtag_ini_i       => jtag_ini
     ,jtag_tgt_o       => jtag_tgt
     );

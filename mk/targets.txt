@@ -17,6 +17,8 @@ sim_compute_2h_debug_halt         : Simulation of Bedlam_compute (UVVM) - 2 hart
 sim_compute_2h_debug_reset        : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
 sim_compute_2h_ext                : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
 sim_compute_2h_gic                : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
+sim_compute_2h_in                 : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+sim_compute_2h_in_wait            : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
 sim_compute_2h_link               : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
 sim_compute_2h_local              : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local address and on the grid
 sim_compute_2h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
@@ -34,6 +36,8 @@ sim_compute_4h_debug_halt         : Simulation of Bedlam_compute (UVVM) - 4 hart
 sim_compute_4h_debug_reset        : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
 sim_compute_4h_ext                : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
 sim_compute_4h_gic                : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
+sim_compute_4h_in                 : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+sim_compute_4h_in_wait            : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters while every hart waits for them
 sim_compute_4h_link               : Simulation of Bedlam_compute (UVVM) - 4 harts - mailbox of each face, interrupt of the links
 sim_compute_4h_local              : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local address and on the grid
 sim_compute_4h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
@@ -55,5 +59,6 @@ sim_connectivity_spi              : Simulation of Bedlam_connectivity (UVVM) - a
 sim_connectivity_spinlock         : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
 sim_connectivity_timer            : Simulation of Bedlam_connectivity (UVVM) - period between two interrupts
 sim_connectivity_uart             : Simulation of Bedlam_connectivity (UVVM) - bytes through a cable, baud rate, CTS# and RTS#, interrupt
+sim_mesh_bus                      : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
 sim_mesh_link                     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
 

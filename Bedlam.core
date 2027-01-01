@@ -31,7 +31,8 @@ CAPI=2:
 # 2027-01-01  0.5.0    mrosiere Address : X and Y of the cluster (4 bits each), a bit for
 #                               the local addresses, 23-bit offset. New address map.
 #                               Bedlam_compute : CLUSTER_X, CLUSTER_Y (was
-#                               CLUSTER_ID), two registers give them to the harts
+#                               CLUSTER_ID), two registers give them to the harts.
+#                               Input for the accesses of the other clusters
 #-----------------------------------------------------------------------------
 
 name        : asylum:soc:Bedlam:0.5.0
@@ -105,6 +106,7 @@ filesets:
   #---------------------------------------
     files        :
       - sim/compute/tb_Bedlam_compute_pkg.vhd
+      - sim/compute/tb_Bedlam_compute_in_pkg.vhd
       - sim/compute/tb_Bedlam_compute_debug_pkg.vhd
       - sim/compute/tb_Bedlam_compute_tests_pkg.vhd
       - sim/compute/tb_Bedlam_compute.vhd
@@ -297,6 +299,22 @@ targets:
     parameters      : [TEST=local, NB_HART=2]
 
   #---------------------------------------
+  sim_compute_2h_in :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_in_wait :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in_wait.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in_wait, NB_HART=2]
+
+  #---------------------------------------
   sim_compute_2h_gic :
   #---------------------------------------
     << : *sim_compute
@@ -359,6 +377,22 @@ targets:
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local address and on the grid
     generate        : [gen_csr, gen_esw : {file : esw/test/test_local.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=local, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_in :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=in, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_in_wait :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters while every hart waits for them
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in_wait.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=in_wait, NB_HART=4]
 
   #---------------------------------------
   sim_compute_4h_gic :
@@ -645,18 +679,25 @@ targets:
   # tb_Bedlam_mesh : a connectivity cluster and four compute clusters, one
   # program for all
   #---------------------------------------
-  sim_mesh_link :
+  sim_mesh_link : &sim_mesh
   #---------------------------------------
     << : *default
     description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
     filesets_append : [sim_mesh]
     toplevel        : tb_Bedlam_mesh
-    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh.c, cflags : -Iesw/include -DNB_HART=1}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_link.c, cflags : -Iesw/include -DNB_HART=1}]
     parameters      : []
     tools :
       ghdl :
         analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
         run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_mesh_bus :
+  #---------------------------------------
+    << : *sim_mesh
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_bus.c, cflags : -Iesw/include -DNB_HART=1}]
 
 #=========================================
 scripts:

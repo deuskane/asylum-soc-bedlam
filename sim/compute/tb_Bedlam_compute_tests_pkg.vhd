@@ -24,6 +24,9 @@ use     ieee.numeric_std.all;
 library uvvm_util;
 context uvvm_util.uvvm_util_context;
 
+library bitvis_vip_sbi;
+use     bitvis_vip_sbi.sbi_bfm_pkg.all;
+
 library asylum_uvvm;
 use     asylum_uvvm.jtag_bfm_pkg.all;
 
@@ -33,11 +36,12 @@ use     asylum.Bedlam_pkg.all;
 
 library work;
 use     work.tb_Bedlam_compute_pkg.all;
+use     work.tb_Bedlam_compute_in_pkg.all;
 use     work.tb_Bedlam_compute_debug_pkg.all;
 
 package tb_Bedlam_compute_tests_pkg is
 
-  constant C_TESTS : string := "boot,stack,ram,ext,local,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset";
+  constant C_TESTS : string := "boot,stack,ram,ext,local,in,in_wait,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset";
 
   -- Run the scenario name
   procedure run_test
@@ -47,6 +51,9 @@ package tb_Bedlam_compute_tests_pkg is
     ;signal   clk        : in    std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
+    ;signal   ext_cs     : in    std_logic
+    ;signal   ext_hold   : out   std_logic
+    ;signal   sbi_if     : inout t_sbi_if
     ;signal   jtag_if    : inout t_jtag_if
     );
 
@@ -173,6 +180,9 @@ package body tb_Bedlam_compute_tests_pkg is
     ;signal   clk        : in    std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
+    ;signal   ext_cs     : in    std_logic
+    ;signal   ext_hold   : out   std_logic
+    ;signal   sbi_if     : inout t_sbi_if
     ;signal   jtag_if    : inout t_jtag_if
     ) is
   begin
@@ -181,6 +191,8 @@ package body tb_Bedlam_compute_tests_pkg is
     elsif string_eq(name, "ram"        ) then check_verdict(nb_hart, C_PASS, ext);
     elsif string_eq(name, "ext"        ) then test_ext     (nb_hart, ext);
     elsif string_eq(name, "local"      ) then check_verdict(nb_hart, C_PASS, ext);
+    elsif string_eq(name, "in"         ) then test_in      (nb_hart, clk, ext, sbi_if);
+    elsif string_eq(name, "in_wait"    ) then test_in_wait (nb_hart, clk, ext, ext_cs, ext_hold, sbi_if);
     elsif string_eq(name, "gic"        ) then test_gic     (nb_hart, clk, its, ext);
     elsif string_eq(name, "swirq"      ) then test_swirq   (nb_hart, ext);
     elsif string_eq(name, "link"       ) then check_verdict(nb_hart, C_PASS, ext);
