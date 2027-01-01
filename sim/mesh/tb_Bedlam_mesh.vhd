@@ -194,6 +194,7 @@ begin
       ,link_rx_ini_i    => rx_ini
       ,link_rx_tgt_o    => rx_tgt
       ,jtag_tgt_o       => open
+      ,ndmreset_o       => open
       );
 
     -- The face towards the middle, the others have no neighbor

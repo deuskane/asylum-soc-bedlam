@@ -111,6 +111,7 @@ begin
     ,link_rx_tgt_o    => link_rx_tgt
     ,jtag_ini_i       => jtag_ini
     ,jtag_tgt_o       => jtag_tgt
+    ,ndmreset_o       => open
     );
 
   jtag_ini    <= (tck => jtag_if.tck, trst_n => '1', tms => jtag_if.tms, tdi => jtag_if.tdi);

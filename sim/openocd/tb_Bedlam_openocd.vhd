@@ -84,6 +84,7 @@ begin
     ,sbi_tgt_o        => open
     ,jtag_ini_i       => jtag_ini
     ,jtag_tgt_o       => jtag_tgt
+    ,ndmreset_o       => open
     );
 
   sbi_tgt.ready     <= '1';

@@ -34,6 +34,7 @@
 --                               The accesses to the other clusters do not use the
 --                               local bus
 -- 2027-01-01  1.4      mrosiere Input for the accesses of the other clusters
+-- 2027-01-01  1.5      mrosiere ndmreset_o
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -97,6 +98,10 @@ entity Bedlam_compute is
     -- JTAG pins of the debug unit, without TRST*. TDO = TDI without DEBUG_ENABLE
     ;jtag_ini_i       : in  jtag_ini_t := JTAG_INI_NULL
     ;jtag_tgt_o       : out jtag_tgt_t
+
+    -- Reset requested by the debugger, active high, register of clk_i. This
+    -- cluster is already reset by it : for what the debugger must also reset
+    ;ndmreset_o       : out std_logic
     );
 end entity Bedlam_compute;
 
@@ -193,6 +198,7 @@ architecture rtl of Bedlam_compute is
 begin  -- architecture rtl
 
   sys_arst_b <= arst_b_i and not ndmreset; -- ndmreset is a register of clk_i
+  ndmreset_o <= ndmreset;
 
   gen_hart : for h in 0 to NB_HART-1 generate
     -- Instructions

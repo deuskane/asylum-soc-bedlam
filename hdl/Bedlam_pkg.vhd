@@ -15,6 +15,7 @@
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-01  1.1      mrosiere Connectivity cluster
 -- 2027-01-01  1.2      mrosiere X and Y of the cluster in the address
+-- 2027-01-01  1.3      mrosiere Top level
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -174,6 +175,10 @@ component Bedlam_compute is
     -- JTAG pins of the debug unit, without TRST*. TDO = TDI without DEBUG_ENABLE
     ;jtag_ini_i       : in  jtag_ini_t := JTAG_INI_NULL
     ;jtag_tgt_o       : out jtag_tgt_t
+
+    -- Reset requested by the debugger, active high, register of clk_i. This
+    -- cluster is already reset by it : for what the debugger must also reset
+    ;ndmreset_o       : out std_logic
     );
 end component Bedlam_compute;
 
@@ -236,6 +241,51 @@ component Bedlam_connectivity is
     ;pwm_o            : out std_logic
     );
 end component Bedlam_connectivity;
+
+component Bedlam_top is
+  generic
+    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_i in Hz
+    ;BAUD_RATE        : positive               := 115_200    -- UART baud rate after the reset
+    ;NB_HART          : positive               := 2          -- Number of harts
+    ;RAM_DEPTH        : positive               := 1024       -- Size of the RAM in bytes, a power of 2
+    ;NB_GPIO          : positive range 1 to 4  := 3          -- Number of GPIO banks, 8 pins each
+    ;FIFO_DEPTH       : positive               := 4          -- Depth of each FIFO of the UART, the SPI and the I2C, a power of 2
+    ;DEBUG_ENABLE     : boolean                := false      -- Debug unit of the harts, on the JTAG pins
+    ;NB_TRIGGERS      : natural                := 2          -- Hardware breakpoints of each hart (DEBUG_ENABLE)
+    ;SIM_RANDOM_INIT  : boolean                := false      -- Simulation only : pseudo-random initial content of the RAM (else 'U')
+    );
+  port
+    (clk_i            : in    std_logic
+    ;arst_b_i         : in    std_logic -- asynchronous reset, its end is resynchronized
+
+    -- GPIO : bank b is 8*b+7 downto 8*b, inputs after the reset
+    ;gpio_io          : inout std_logic_vector(8*NB_GPIO-1 downto 0)
+
+    -- UART
+    ;uart_tx_o        : out   std_logic
+    ;uart_rx_i        : in    std_logic
+    ;uart_cts_b_i     : in    std_logic -- Clear   To Send (active low)
+    ;uart_rts_b_o     : out   std_logic -- Request To Send (active low)
+
+    -- SPI master, 4 slaves. io : 0 MOSI, 1 MISO, 2 WP#, 3 HOLD#, or 8 data lines
+    ;spi_sclk_io      : inout std_logic
+    ;spi_cs_b_io      : inout std_logic_vector(4-1 downto 0)
+    ;spi_io_io        : inout std_logic_vector(8-1 downto 0)
+
+    -- I2C, open drain : external pull-ups
+    ;i2c_scl_io       : inout std_logic
+    ;i2c_sda_io       : inout std_logic
+
+    -- PWM
+    ;pwm_o            : out   std_logic
+
+    -- JTAG, without TRST* (DEBUG_ENABLE)
+    ;jtag_tck_i       : in    std_logic
+    ;jtag_tms_i       : in    std_logic
+    ;jtag_tdi_i       : in    std_logic
+    ;jtag_tdo_io      : inout std_logic -- 'Z' when the TAP does not shift
+    );
+end component Bedlam_top;
 
 -- [COMPONENT_INSERT][END]
 

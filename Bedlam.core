@@ -33,9 +33,12 @@ CAPI=2:
 #                               Bedlam_compute : CLUSTER_X, CLUSTER_Y (was
 #                               CLUSTER_ID), two registers give them to the harts.
 #                               Input for the accesses of the other clusters
+# 2027-01-01  0.6.0    mrosiere Top level (Bedlam_top) : a compute cluster, a
+#                               connectivity cluster, the bus between them, pads.
+#                               Bedlam_compute : ndmreset_o
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.5.0
+name        : asylum:soc:Bedlam:0.6.0
 description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
@@ -81,11 +84,13 @@ filesets:
       - hdl/Bedlam_pkg.vhd
       - hdl/Bedlam_compute.vhd
       - hdl/Bedlam_connectivity.vhd
+      - hdl/Bedlam_top.vhd
     file_type    : vhdlSource-2008
     logical_name : asylum
     depend       :
       - ">=asylum:utils:generators:2.13.0"    # rvcc_gen : start_file, link_file
       - ">=asylum:utils:pkg:1.14.0"           # sbi_addrs_t of any width
+      - ">=asylum:target:techmap:1.0.0"       # Pads, synchronizers
       - ">=asylum:infrastructure:icn:1.5.0"   # Addresses of any width
       - ">=asylum:processor:WardRV:1.8.16"    # NB_HART of WardRV_debug
       - ">=asylum:debug:jtag:1.4.0"           # JTAG_INI_NULL
@@ -140,6 +145,15 @@ filesets:
   #---------------------------------------
     files        :
       - sim/mesh/tb_Bedlam_mesh.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+
+  #---------------------------------------
+  sim_top:
+  #---------------------------------------
+    files        :
+      - sim/top/tb_Bedlam_top.vhd
     file_type    : vhdlSource-2008
     depend       :
       - bitvis:verification:uvvm
@@ -241,6 +255,29 @@ targets:
     description     : Synthesis check of Bedlam_connectivity
     toplevel        : asylum.Bedlam_connectivity
     parameters      : []
+
+  #---------------------------------------
+  lint_ghdl_top :
+  #---------------------------------------
+    << : *lint_ghdl
+    description     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_top)
+    toplevel        : asylum.Bedlam_top
+
+  #---------------------------------------
+  lint_ghdl_synth_top :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_top, 2 harts
+    toplevel        : asylum.Bedlam_top
+    parameters      : [NB_HART=2]
+
+  #---------------------------------------
+  lint_ghdl_synth_top_debug :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_top, 2 harts and their debug unit
+    toplevel        : asylum.Bedlam_top
+    parameters      : [NB_HART=2, DEBUG_ENABLE=true]
 
   #---------------------------------------
   # tb_Bedlam_compute : one target per scenario (TEST) and number of harts.
@@ -708,6 +745,126 @@ targets:
     description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
     generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_bus.c, cflags : -Iesw/include -DNB_HART=1}]
 
+  #---------------------------------------
+  # tb_Bedlam_top : the harts use the pins. One target per scenario (TEST) and
+  # number of harts
+  #---------------------------------------
+  _sim_top : &sim_top
+    << : *default
+    description     : Simulation of Bedlam_top (UVVM) - base of sim_top_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_common, sim_top]
+    toplevel        : tb_Bedlam_top
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_top_1h_hello :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 1 hart - a line on the UART
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=hello, NB_HART=1]
+
+  #---------------------------------------
+  sim_top_2h_hello :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, kept whole by a lock
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_4h_hello :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 4 harts - a line of each hart on the UART, kept whole by a lock
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=hello, NB_HART=4]
+
+  #---------------------------------------
+  sim_top_2h_address :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - places of the clusters, places without cluster, CRC, spinlock
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_address.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=address, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_gpio :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_uart :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - echo by the interrupt of the UART, CTS# and RTS#
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_uart.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=uart, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_spi :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a byte exchanged with each of the 4 slaves, one on 8 data lines, interrupt
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_spi.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=spi, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_i2c :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM)
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_i2c.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=i2c, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_timer :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - interrupt of the timer
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_timer.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=timer, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_pwm :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - period and high time of the pin
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_pwm.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=pwm, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_reset :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - reset pin, it does not wait for the clock
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_reset.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_debug_reset :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - reset by the debugger, peripherals included
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_reset.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_reset, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_top_2h_debug_bus :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins read and written through JTAG
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_reset.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_bus, NB_HART=2, DEBUG_ENABLE=true]
+
 #=========================================
 scripts:
 #=========================================
@@ -747,7 +904,7 @@ parameters :
     paramtype   : generic
 
   TEST :
-    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd, sim/connectivity/tb_Bedlam_connectivity_tests_pkg.vhd and sim/openocd/bedlam.py)
+    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd, sim/connectivity/tb_Bedlam_connectivity_tests_pkg.vhd, sim/top/tb_Bedlam_top.vhd and sim/openocd/bedlam.py)
     datatype    : str
     default     : boot
     paramtype   : generic
