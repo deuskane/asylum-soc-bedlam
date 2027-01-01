@@ -37,7 +37,7 @@ Bedlam is built from two kinds of clusters. A **compute cluster** has several [W
 
 ## Features
 
-- One or several WardRV harts (RV32I) per compute cluster
+- One or several WardRV harts per compute cluster: RV32I or RV32E, with the optional extensions M, Zmmul and C, and a smaller or faster ALU
 - One RAM shared by the harts, one stack per hart
 - One interrupt controller per hart: each hart chooses its interrupts
 - Software interrupts: a hart interrupts another one, also in another cluster
@@ -222,7 +222,7 @@ Connectivity cluster: **`Bedlam_connectivity`** ([hdl/Bedlam_connectivity.vhd](h
 
 ## Configuration
 
-`Bedlam_top`: `NB_HART`, `RAM_DEPTH`, `DEBUG_ENABLE`, `NB_TRIGGERS` and `SIM_RANDOM_INIT` go to the compute cluster, `CLOCK_FREQ`, `BAUD_RATE`, `NB_GPIO` and `FIFO_DEPTH` to the connectivity cluster. Same types and same default values as below.
+`Bedlam_top`: `NB_HART`, `RAM_DEPTH`, `DEBUG_ENABLE`, `NB_TRIGGERS`, `SIM_RANDOM_INIT` and the options of the harts go to the compute cluster, `CLOCK_FREQ`, `BAUD_RATE`, `NB_GPIO` and `FIFO_DEPTH` to the connectivity cluster. Same types and same default values as below.
 
 `Bedlam_compute`:
 
@@ -235,7 +235,16 @@ Connectivity cluster: **`Bedlam_connectivity`** ([hdl/Bedlam_connectivity.vhd](h
 | `LINK_DEPTH` | positive | `4` | Depth of each FIFO of the mailboxes of the links, a power of 2 |
 | `DEBUG_ENABLE` | boolean | `false` | Debug unit of the cluster. 32 harts at most |
 | `NB_TRIGGERS` | natural | `2` | Hardware breakpoints of each hart, with `DEBUG_ENABLE` |
+| `RV32E` | boolean | `false` | 16 registers instead of 32 |
+| `ZMMUL` | boolean | `false` | Multiplications |
+| `M` | boolean | `false` | Multiplications and divisions |
+| `C` | boolean | `false` | Compressed instructions: a smaller program |
+| `ALU_WIDTH` | positive | `32` | Bits computed by the ALU per cycle, 8 or 32. 8: smaller harts, about 3 times more cycles |
+| `SHIFT_STEP` | positive | `32` | Largest shift per pass of the ALU: 1, 2, 4, 8, 16 or 32, limited to `ALU_WIDTH` |
+| `RF_READ_PORTS` | positive | `2` | Read ports of the registers, 1 or 2 |
 | `SIM_RANDOM_INIT` | boolean | `false` | Simulation only: random content of the RAM at the start, otherwise `'U'` |
+
+The options from `RV32E` to `RF_READ_PORTS` are those of [WardRV](https://github.com/deuskane/asylum-processor-WardRV#configuration), the same for all the harts of the cluster. `RV32E`, `ZMMUL`, `M` and `C` change the instruction set: [compile the program for it](#instruction-set). With `RV32E`, a program compiled for RV32I gives wrong results, without exception.
 
 `Bedlam_connectivity`:
 
@@ -382,6 +391,21 @@ These two registers are generated from [hdl/csr/cluster_id.hjson](hdl/csr/cluste
 > [!IMPORTANT]
 > In the handler of an interrupt, clear it in the peripheral first, then in the GIC. In the other order, the GIC sees the line still at 1, and the handler runs twice.
 
+### Instruction set
+
+The compiler and the harts must use the same one. Add the flags to the `cflags` of `gen_esw`, after `-DNB_HART=<n>`:
+
+| Options | Flags |
+|---------|-------|
+| None | None: `-march=rv32i_zicsr -mabi=ilp32` is the default |
+| `RV32E` | `-march=rv32e_zicsr -mabi=ilp32e` |
+| `ZMMUL` | `-march=rv32i_zicsr_zmmul -mabi=ilp32` |
+| `M` | `-march=rv32im_zicsr -mabi=ilp32` |
+| `C` | `-march=rv32ic_zicsr -mabi=ilp32` |
+| `RV32E`, `M` and `C` | `-march=rv32emc_zicsr -mabi=ilp32e` |
+
+Without `M`, a division does not link, because the programs use no library. Without `M` or `ZMMUL`, a multiplication does not link either, except by a simple constant such as 10. With `C`, define the interrupt handlers with `ISR_FCT`, which aligns them on 4 bytes: `mtvec` needs it.
+
 ### Example
 
 Hart 0 interrupts hart 1:
@@ -454,6 +478,7 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | Scenario | Checks |
 |----------|--------|
 | `hello` | One whole line per hart on the UART, baud rate |
+| `isa_<options>`, `cycles_<options>` | Options of the harts, as for `Bedlam_compute`. `cycles` with 1 hart |
 | `address` | X and Y of the harts, places without cluster, CRC, count of all the harts protected by a spinlock |
 | `gpio` | Inputs copied to outputs by the interrupt of the GPIO, direction of the pins |
 | `uart` | Bytes returned by the interrupt of the UART, CTS# and RTS# |
@@ -465,7 +490,7 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `debug_reset` | Through the JTAG pins: IDCODE, reset of the harts and of the peripherals, not of the debug unit |
 | `debug_bus` | Through the JTAG pins: GPIO read and written while the harts run |
 
-[sim/compute/tb_Bedlam_compute.vhd](sim/compute/tb_Bedlam_compute.vhd) tests `Bedlam_compute`. For each scenario, every hart runs `esw/test/test_<name>.c`, checks what it sees and writes its verdict outside the cluster, where the testbench reads it. The RAM has a random content at the start. Targets: `sim_compute_<n>h_<name>`, with 2 and 4 harts, and `boot` also with 1.
+[sim/compute/tb_Bedlam_compute.vhd](sim/compute/tb_Bedlam_compute.vhd) tests `Bedlam_compute`. For each scenario, every hart runs `esw/test/test_<name>.c`, checks what it sees and writes its verdict outside the cluster, where the testbench reads it. The RAM has a random content at the start. Targets: `sim_compute_<n>h_<name>`, with 2 and 4 harts, and `boot` also with 1. `isa` runs with 2 harts only.
 
 | Scenario | Checks |
 |----------|--------|
@@ -479,6 +504,8 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `gic` | A line interrupts only the harts that unmask it |
 | `swirq` | Each hart interrupts the next one, in a ring |
 | `link` | Mailbox of each face: filled, read, accesses when full and empty, interrupt. The testbench returns the bytes of each face, changed |
+| `isa`, `isa_<option>` | Instruction set of the harts: `misa`, results of a multiplication and of a division, exception if the option is off. The program is compiled for the option |
+| `cycles`, `cycles_<option>` | Cycles of an addition and of a shift, which depend on `ALU_WIDTH`, `SHIFT_STEP` and `RF_READ_PORTS`. With 1 hart |
 | `debug_halt` | Through the JTAG pins: each hart halted then resumed while the others run, its `mhartid` |
 | `debug_reset` | Through the JTAG pins: the cluster restarts, the debug unit keeps its state |
 | `debug_bus` | Through the JTAG pins, while the harts run: RAM with 8, 16 and 32 bits, registers of each hart, addresses in other clusters |
@@ -509,7 +536,7 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `link` | 64 bytes in each direction through the connectivity cluster, north with south and west with east at the same time. The faces without neighbor fill up and receive nothing |
 | `bus` | Each cluster writes in the RAM of all the others at the same time, then interrupts the opposite one. They share a count in a peripheral, with a spinlock |
 
-Not simulated: the synchronizers of the reset and of TCK (their effect is not visible on the pins), OpenOCD on `Bedlam_top`, a reset by the debugger while another cluster accesses this one, `NB_GPIO` other than 3 (synthesis checked with 1, 2 and 4), dual and quad SPI, more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` other than 1024, the order of the harts on the bus (tested by the [interconnect](https://github.com/deuskane/asylum-infrastructure_icn#design-verification)). How to run the targets, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+Not simulated: the synchronizers of the reset and of TCK (their effect is not visible on the pins), OpenOCD on `Bedlam_top`, a reset by the debugger while another cluster accesses this one, `NB_GPIO` other than 3 (synthesis checked with 1, 2 and 4), dual and quad SPI, more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` other than 1024, the debug unit with an option of the harts, each option alone in `Bedlam_top`, the order of the harts on the bus (tested by the [interconnect](https://github.com/deuskane/asylum-infrastructure_icn#design-verification)). How to run the targets, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
