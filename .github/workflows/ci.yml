@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+jobs:
+#<GENERATE_BEGIN>
+  sim_compute_1h_boot:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_1h_boot
+
+  sim_compute_2h_boot:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_boot
+
+  sim_compute_2h_ext:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_ext
+
+  sim_compute_2h_gic:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_gic
+
+  sim_compute_2h_ram:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_ram
+
+  sim_compute_2h_stack:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_stack
+
+  sim_compute_2h_swirq:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_swirq
+
+  sim_compute_4h_boot:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_boot
+
+  sim_compute_4h_ext:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_ext
+
+  sim_compute_4h_gic:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_gic
+
+  sim_compute_4h_ram:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_ram
+
+  sim_compute_4h_stack:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_stack
+
+  sim_compute_4h_swirq:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_swirq
+
+  lint_ghdl:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl
+
+  lint_ghdl_synth_compute_1h:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_1h
+
+  lint_ghdl_synth_compute_2h:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_2h
+
+  lint_ghdl_synth_compute_4h:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_4h
+
+  badges:
+    needs: [sim_compute_1h_boot, sim_compute_2h_boot, sim_compute_2h_ext, sim_compute_2h_gic, sim_compute_2h_ram, sim_compute_2h_stack, sim_compute_2h_swirq, sim_compute_4h_boot, sim_compute_4h_ext, sim_compute_4h_gic, sim_compute_4h_ram, sim_compute_4h_stack, sim_compute_4h_swirq, lint_ghdl, lint_ghdl_synth_compute_1h, lint_ghdl_synth_compute_2h, lint_ghdl_synth_compute_4h]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: deuskane/asylum-ci/.github/workflows/badges.yml@main
+    with:
+      results: ${{ toJSON(needs) }}
+
+#<GENERATE_END>

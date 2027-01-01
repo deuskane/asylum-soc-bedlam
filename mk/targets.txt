@@ -1,0 +1,20 @@
+_sim_compute               : Simulation of Bedlam_compute (UVVM) - base of sim_compute_*, leading _ keeps it out of the CI and of nonreg_sim
+default                    : Default Target
+lint_ghdl                  : Lint with GHDL (-Wall analysis and elaboration of Bedlam_compute)
+lint_ghdl_synth_compute_1h : Synthesis check of Bedlam_compute, 1 hart
+lint_ghdl_synth_compute_2h : Synthesis check of Bedlam_compute, 2 harts
+lint_ghdl_synth_compute_4h : Synthesis check of Bedlam_compute, 4 harts
+sim_compute_1h_boot        : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
+sim_compute_2h_boot        : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
+sim_compute_2h_ext         : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
+sim_compute_2h_gic         : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
+sim_compute_2h_ram         : Simulation of Bedlam_compute (UVVM) - 2 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+sim_compute_2h_stack       : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
+sim_compute_2h_swirq       : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
+sim_compute_4h_boot        : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
+sim_compute_4h_ext         : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
+sim_compute_4h_gic         : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
+sim_compute_4h_ram         : Simulation of Bedlam_compute (UVVM) - 4 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+sim_compute_4h_stack       : Simulation of Bedlam_compute (UVVM) - 4 harts - one stack per hart
+sim_compute_4h_swirq       : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
+

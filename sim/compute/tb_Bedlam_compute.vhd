@@ -1,0 +1,116 @@
+-------------------------------------------------------------------------------
+-- Title      : tb_Bedlam_compute
+-- Project    : Bedlam
+-------------------------------------------------------------------------------
+-- File       : tb_Bedlam_compute.vhd
+-- Author     : Mathieu Rosiere
+-------------------------------------------------------------------------------
+-- Description: Testbench of Bedlam_compute, one scenario (TEST) per run, with the
+--              program of the same name in the ROM (target sim_compute_*).
+--              The RAM has a random content at the start, CLUSTER_ID is not 0
+-------------------------------------------------------------------------------
+-- Copyright (c) 2027
+-------------------------------------------------------------------------------
+-- Revisions  :
+-- Date        Version  Author   Description
+-- 2027-01-01  1.0      mrosiere Created
+-------------------------------------------------------------------------------
+
+library ieee;
+use     ieee.std_logic_1164.all;
+
+library uvvm_util;
+context uvvm_util.uvvm_util_context;
+
+library asylum;
+use     asylum.sbi_pkg.all;
+use     asylum.Bedlam_pkg.all;
+
+library work;
+use     work.tb_Bedlam_compute_pkg.all;
+use     work.tb_Bedlam_compute_tests_pkg.all;
+
+entity tb_Bedlam_compute is
+  generic
+    (TEST             : string   := "boot" -- Scenario (C_TESTS)
+    ;NB_HART          : positive := 2      -- Harts of the DUT, also NB_HART of the program
+    );
+end entity tb_Bedlam_compute;
+
+architecture sim of tb_Bedlam_compute is
+
+  constant C_CLUSTER_ID : natural  := 16#5A#;
+  constant C_RAM_DEPTH  : positive := 1024;
+
+  signal   clk          : std_logic := '0';
+  signal   clk_ena      : boolean   := true;
+  signal   arst_b       : std_logic := '0';
+  signal   its          : std_logic_vector(BEDLAM_COMPUTE_NB_ITS-1 downto 0) := (others => '0');
+
+  signal   sbi_ini      : sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                    wdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   sbi_tgt      : sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0));
+
+  signal   ready_r      : std_logic := '0';
+  signal   ext          : ext_t     := C_EXT_INIT;
+
+begin
+
+  clock_generator(clk, clk_ena, C_CLK_PERIOD, "TB Clock");
+
+  -----------------------------------------------------------------------------
+  -- DUT
+  -----------------------------------------------------------------------------
+  dut : Bedlam_compute
+    generic map
+    (CLUSTER_ID       => C_CLUSTER_ID
+    ,NB_HART          => NB_HART
+    ,RAM_DEPTH        => C_RAM_DEPTH
+    ,SIM_RANDOM_INIT  => true
+    )
+    port map
+    (clk_i            => clk
+    ,arst_b_i         => arst_b
+    ,its_i            => its
+    ,sbi_ini_o        => sbi_ini
+    ,sbi_tgt_i        => sbi_tgt
+    );
+
+  -----------------------------------------------------------------------------
+  -- Outside of the cluster : one wait state
+  -----------------------------------------------------------------------------
+  p_ext : process (clk)
+  begin
+    if rising_edge(clk)
+    then
+      ready_r <= sbi_ini.cs and not ready_r;
+      if sbi_ini.cs = '1' and sbi_ini.we = '1' and ready_r = '1'
+      then
+        ext_write(ext, sbi_ini.addr, sbi_ini.wdata);
+      end if;
+    end if;
+  end process p_ext;
+
+  sbi_tgt.ready     <= ready_r;
+  sbi_tgt.rdata     <= ext_read(sbi_ini.addr) when ready_r = '1' else (others => '0');
+  sbi_tgt.info.name <= to_sbi_name("EXT");
+
+  -----------------------------------------------------------------------------
+  -- Sequencer
+  -----------------------------------------------------------------------------
+  p_sequencer : process
+  begin
+    log(ID_LOG_HDR, "TEST " & TEST & ", NB_HART = " & to_string(NB_HART), C_TB_SCOPE);
+
+    wait for 5*C_CLK_PERIOD;
+    wait until falling_edge(clk);
+    arst_b <= '1';
+
+    run_test(TEST, C_CLUSTER_ID, NB_HART, C_RAM_DEPTH, clk, its, ext);
+
+    report_alert_counters(FINAL);
+    std.env.stop;
+    wait;
+  end process p_sequencer;
+
+end architecture sim;

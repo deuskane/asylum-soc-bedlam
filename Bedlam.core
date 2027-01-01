@@ -1,0 +1,285 @@
+CAPI=2:
+
+#-----------------------------------------------------------------------------
+# Title      : Bedlam Core file
+# Project    : Asylum
+#-----------------------------------------------------------------------------
+# File       : Bedlam.core
+# Author     : mrosiere
+#-----------------------------------------------------------------------------
+# Description:
+# A target with a program gives it to the generator gen_esw : source file,
+# and NB_HART, also a generic of the hardware
+#-----------------------------------------------------------------------------
+# Copyright (c) 2026
+#-----------------------------------------------------------------------------
+# Revisions  :
+# Date        Version  Author   Description
+# 2026-12-26  0.0.0    mrosiere Created (copy of PicoSoC)
+# 2027-01-01  0.1.0    mrosiere Restart from an empty core : compute cluster
+#                               (Bedlam_compute), 32-bit addresses, 8-bit data
+#-----------------------------------------------------------------------------
+
+name        : asylum:soc:Bedlam:0.1.0
+description : SoC made of clusters of WardRV harts
+
+#=========================================
+generate:
+#=========================================
+
+  #---------------------------------------
+  # ROM_compute : ROM of each hart of Bedlam_compute
+  #---------------------------------------
+  gen_esw:
+  #---------------------------------------
+    generator : rvcc_gen
+    parameters:
+      type         : c
+      entity       : ROM_compute
+      start_file   : esw/system/start.S
+      link_file    : esw/system/link.ld
+      logical_name : asylum
+      # Parameters of each target
+      file         : esw/test/test_boot.c
+      cflags       : -Iesw/include -DNB_HART=2
+
+#=========================================
+filesets:
+#=========================================
+
+  #---------------------------------------
+  hdl:
+  #---------------------------------------
+    files        :
+      - hdl/Bedlam_pkg.vhd
+      - hdl/Bedlam_compute.vhd
+    file_type    : vhdlSource-2008
+    logical_name : asylum
+    depend       :
+      - ">=asylum:utils:generators:2.13.0"    # rvcc_gen : start_file, link_file
+      - ">=asylum:utils:pkg:1.14.0"           # sbi_addrs_t of any width
+      - ">=asylum:infrastructure:icn:1.5.0"   # Addresses of any width
+      - ">=asylum:processor:WardRV:1.8.0"
+      - ">=asylum:system:GIC:3.0.0"
+      - ">=asylum:component:GPIO:2.0.0"
+      - ">=asylum:component:ram:1.4.0"        # SIM_RANDOM_INIT
+
+  #---------------------------------------
+  sim_compute:
+  #---------------------------------------
+    files        :
+      - sim/compute/tb_Bedlam_compute_pkg.vhd
+      - sim/compute/tb_Bedlam_compute_tests_pkg.vhd
+      - sim/compute/tb_Bedlam_compute.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+
+  #---------------------------------------
+  syn:
+  #---------------------------------------
+    # ghdl_synth.sh / ghdl_synth.mk (pre_run hook of lint_ghdl_synth_*)
+    depend       :
+      - asylum:utils:ghdl_synth
+
+#=========================================
+targets:
+#=========================================
+
+  #---------------------------------------
+  default: &default
+  #---------------------------------------
+    description     : Default Target
+    filesets        : [hdl]
+    toplevel        : asylum.Bedlam_compute
+    default_tool    : ghdl
+    generate        : [gen_esw]
+
+  #---------------------------------------
+  # Lint : -Wall analysis and elaboration (empty simulation)
+  #---------------------------------------
+  lint_ghdl : &lint_ghdl
+    << : *default
+    description     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_compute)
+    filesets_append : [syn]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed"]
+
+  #---------------------------------------
+  # Synthesis check : -Wall analysis, ghdl --synth -Wall and elaboration
+  # (no simulation) of Bedlam_compute with the generics of the target.
+  # The pre_run hook (ghdl_synth.sh of asylum:utils:ghdl_synth) adds
+  # ghdl_synth.mk to the edalize Makefile.
+  # FuseSoC merges tools in depth : analyze_options comes from lint_ghdl.
+  #---------------------------------------
+  lint_ghdl_synth_compute_2h : &lint_ghdl_synth
+    << : *lint_ghdl
+    description     : Synthesis check of Bedlam_compute, 2 harts
+    parameters      : [NB_HART=2]
+    tools :
+      ghdl :
+        run_options     : ["--no-run"]
+    hooks :
+      pre_run : [ghdl_synth]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_1h :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 1 hart
+    parameters      : [NB_HART=1]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_4h :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 4 harts
+    parameters      : [NB_HART=4]
+
+  #---------------------------------------
+  # tb_Bedlam_compute : one target per scenario (TEST) and number of harts.
+  # esw/test/test_<TEST>.c is the program of the harts. Keep test_ : the
+  # generated files have the name of the program, ram.c would give a second
+  # ram_pkg.vhd
+  #---------------------------------------
+  _sim_compute : &sim_compute
+    << : *default
+    description     : Simulation of Bedlam_compute (UVVM) - base of sim_compute_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_compute]
+    toplevel        : tb_Bedlam_compute
+    parameters      : [TEST=boot, NB_HART=2]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_compute_1h_boot :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
+    generate        : [gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=boot, NB_HART=1]
+
+  #---------------------------------------
+  sim_compute_2h_boot :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
+    generate        : [gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=boot, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_stack :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
+    generate        : [gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=stack, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_ram :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+    generate        : [gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ram, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_ext :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
+    generate        : [gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ext, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_gic :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
+    generate        : [gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gic, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_swirq :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
+    generate        : [gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=swirq, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_4h_boot :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
+    generate        : [gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=boot, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_stack :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - one stack per hart
+    generate        : [gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=stack, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_ram :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+    generate        : [gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=ram, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_ext :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
+    generate        : [gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=ext, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_gic :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
+    generate        : [gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=gic, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_swirq :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
+    generate        : [gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=swirq, NB_HART=4]
+
+#=========================================
+scripts:
+#=========================================
+
+  #---------------------------------------
+  # pre_run hook of lint_ghdl_synth_* (cwd = work_root)
+  #---------------------------------------
+  ghdl_synth :
+    cmd : [bash, ghdl_synth.sh]
+
+#=========================================
+parameters :
+#=========================================
+
+  NB_HART :
+    description : Number of harts of the compute cluster
+    datatype    : int
+    default     : 2
+    paramtype   : generic
+
+  TEST :
+    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd)
+    datatype    : str
+    default     : boot
+    paramtype   : generic
