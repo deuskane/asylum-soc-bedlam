@@ -28,10 +28,15 @@
     .section .text.init
     .global _start
 _start:
-    // Clear the registers x1..x31
-    .irp reg, 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
+    // Clear the registers x1..x31, x1..x15 for RV32E
+    .irp reg, 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
     li   x\reg, 0
     .endr
+#ifndef __riscv_32e
+    .irp reg, 16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
+    li   x\reg, 0
+    .endr
+#endif
 
     // s0 = index of the hart in its cluster
     csrr s0, mhartid

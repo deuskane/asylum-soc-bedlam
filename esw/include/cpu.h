@@ -49,7 +49,8 @@ static inline uint32_t cpu_hart(void)
 //--------------------------------------
 // Interruption
 //--------------------------------------
-#define ISR_FCT void __attribute__((interrupt)) isr (void)
+// Aligned : mtvec has no bits 1:0, and compressed functions are on 2 bytes
+#define ISR_FCT void __attribute__((interrupt,aligned(4))) isr (void)
 
 // Handler of this hart (mtvec), external interrupt (MEIE, the GIC) enabled in mie
 static inline void interrupt_setup(void (*handler)(void))

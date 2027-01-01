@@ -36,9 +36,12 @@ CAPI=2:
 # 2027-01-01  0.6.0    mrosiere Top level (Bedlam_top) : a compute cluster, a
 #                               connectivity cluster, the bus between them, pads.
 #                               Bedlam_compute : ndmreset_o
+# 2027-01-02  0.7.0    mrosiere Options of WardRV in Bedlam_compute and Bedlam_top :
+#                               RV32E, ZMMUL, M, C, ALU_WIDTH, SHIFT_STEP,
+#                               RF_READ_PORTS
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.6.0
+name        : asylum:soc:Bedlam:0.7.0
 description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
@@ -111,6 +114,7 @@ filesets:
   #---------------------------------------
     files        :
       - sim/common/tb_Bedlam_dmi_pkg.vhd
+      - sim/common/tb_Bedlam_cycles_pkg.vhd
     file_type    : vhdlSource-2008
     depend       :
       - bitvis:verification:uvvm
@@ -240,6 +244,20 @@ targets:
     << : *lint_ghdl_synth
     description     : Synthesis check of Bedlam_compute, 4 harts and their debug unit
     parameters      : [NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_2h_small :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 2 harts, the smallest ones
+    parameters      : [NB_HART=2, RV32E=true, ALU_WIDTH=8, SHIFT_STEP=1, RF_READ_PORTS=1]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_2h_mc :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 2 harts with M and C
+    parameters      : [NB_HART=2, M=true, C=true]
 
   #---------------------------------------
   lint_ghdl_connectivity :
@@ -383,6 +401,78 @@ targets:
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
     generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=link, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_isa :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, default options
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=isa, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_isa_rv32e :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, RV32E
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32e_zicsr -mabi=ilp32e}]
+    parameters      : [TEST=isa, NB_HART=2, RV32E=true]
+
+  #---------------------------------------
+  sim_compute_2h_isa_zmmul :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, ZMMUL
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32i_zicsr_zmmul -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, ZMMUL=true]
+
+  #---------------------------------------
+  sim_compute_2h_isa_m :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, M
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32im_zicsr -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, M=true]
+
+  #---------------------------------------
+  sim_compute_2h_isa_c :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, C
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32ic_zicsr -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, C=true]
+
+  #---------------------------------------
+  sim_compute_1h_cycles :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, default options
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1]
+
+  #---------------------------------------
+  sim_compute_1h_cycles_alu_width :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, ALU_WIDTH = 8
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1, ALU_WIDTH=8]
+
+  #---------------------------------------
+  sim_compute_1h_cycles_shift_step :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, SHIFT_STEP = 4
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1, SHIFT_STEP=4]
+
+  #---------------------------------------
+  sim_compute_1h_cycles_rf_read_ports :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, RF_READ_PORTS = 1
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1, RF_READ_PORTS=1]
 
   #---------------------------------------
   sim_compute_4h_boot :
@@ -794,6 +884,38 @@ targets:
     parameters      : [TEST=address, NB_HART=2]
 
   #---------------------------------------
+  sim_top_2h_isa_rv32ec_zmmul :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, RV32E, ZMMUL and C
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -DTEST_TOP -march=rv32ec_zicsr_zmmul -mabi=ilp32e}]
+    parameters      : [TEST=isa, NB_HART=2, RV32E=true, ZMMUL=true, C=true]
+
+  #---------------------------------------
+  sim_top_2h_isa_m :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, M
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -DTEST_TOP -march=rv32im_zicsr -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, M=true]
+
+  #---------------------------------------
+  sim_top_1h_cycles_alu_width :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, ALU_WIDTH = 8
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1 -DTEST_TOP}]
+    parameters      : [TEST=cycles, NB_HART=1, ALU_WIDTH=8]
+
+  #---------------------------------------
+  sim_top_1h_cycles_shift_step_rf_read_ports :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, SHIFT_STEP = 4 and RF_READ_PORTS = 1
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1 -DTEST_TOP}]
+    parameters      : [TEST=cycles, NB_HART=1, SHIFT_STEP=4, RF_READ_PORTS=1]
+
+  #---------------------------------------
   sim_top_2h_gpio :
   #---------------------------------------
     << : *sim_top
@@ -901,6 +1023,48 @@ parameters :
     description : Debug unit of the compute cluster
     datatype    : bool
     default     : false
+    paramtype   : generic
+
+  RV32E :
+    description : Harts with 16 registers
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  ZMMUL :
+    description : Harts with multiplications
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  M :
+    description : Harts with multiplications and divisions
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  C :
+    description : Harts with compressed instructions
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  ALU_WIDTH :
+    description : Bits computed by the ALU of the harts per cycle
+    datatype    : int
+    default     : 32
+    paramtype   : generic
+
+  SHIFT_STEP :
+    description : Largest shift per pass of the ALU of the harts
+    datatype    : int
+    default     : 32
+    paramtype   : generic
+
+  RF_READ_PORTS :
+    description : Read ports of the registers of the harts
+    datatype    : int
+    default     : 2
     paramtype   : generic
 
   TEST :

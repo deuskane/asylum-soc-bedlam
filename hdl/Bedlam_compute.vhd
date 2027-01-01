@@ -35,6 +35,8 @@
 --                               local bus
 -- 2027-01-01  1.4      mrosiere Input for the accesses of the other clusters
 -- 2027-01-01  1.5      mrosiere ndmreset_o
+-- 2027-01-02  1.6      mrosiere Options of the harts : RV32E, ZMMUL, M, C, ALU_WIDTH,
+--                               SHIFT_STEP, RF_READ_PORTS
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -68,6 +70,17 @@ entity Bedlam_compute is
     ;LINK_DEPTH       : positive               := 4     -- Depth of the FIFOs of the links, a power of 2
     ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
     ;NB_TRIGGERS      : natural                := 2     -- Hardware breakpoints of each hart (DEBUG_ENABLE)
+
+    -- Options of the harts, the same for all : see WardRV. Compile the program for
+    -- the same instruction set
+    ;RV32E            : boolean                := false -- 16 registers instead of 32
+    ;ZMMUL            : boolean                := false -- Multiplications
+    ;M                : boolean                := false -- Multiplications and divisions
+    ;C                : boolean                := false -- Compressed instructions
+    ;ALU_WIDTH        : positive               := 32    -- Bits computed by the ALU per cycle, 8 or 32
+    ;SHIFT_STEP       : positive               := 32    -- Largest shift per pass of the ALU : 1, 2, 4, 8, 16 or 32, ALU_WIDTH at most
+    ;RF_READ_PORTS    : positive               := 2     -- Read ports of the registers, 1 or 2
+
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
@@ -220,6 +233,13 @@ begin  -- architecture rtl
       (HARTID            => x"0000" & CLUSTER_XY & std_logic_vector(to_unsigned(h, 8))
       ,IADDR_WIDTH       => ROM_compute_ADDR_WIDTH
       ,IADDR_ALIGN_BITS  => 2 -- iaddr_o counts words of 32 bits
+      ,RV32E             => RV32E
+      ,ZMMUL             => ZMMUL
+      ,M                 => M
+      ,C                 => C
+      ,ALU_WIDTH         => ALU_WIDTH
+      ,SHIFT_STEP        => SHIFT_STEP
+      ,RF_READ_PORTS     => RF_READ_PORTS
       ,DEBUG_ENABLE      => DEBUG_ENABLE
       ,NB_TRIGGERS       => NB_TRIGGERS
       )

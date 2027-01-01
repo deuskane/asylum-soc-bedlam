@@ -145,6 +145,17 @@ component Bedlam_compute is
     ;LINK_DEPTH       : positive               := 4     -- Depth of the FIFOs of the links, a power of 2
     ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
     ;NB_TRIGGERS      : natural                := 2     -- Hardware breakpoints of each hart (DEBUG_ENABLE)
+
+    -- Options of the harts, the same for all : see WardRV. Compile the program for
+    -- the same instruction set
+    ;RV32E            : boolean                := false -- 16 registers instead of 32
+    ;ZMMUL            : boolean                := false -- Multiplications
+    ;M                : boolean                := false -- Multiplications and divisions
+    ;C                : boolean                := false -- Compressed instructions
+    ;ALU_WIDTH        : positive               := 32    -- Bits computed by the ALU per cycle, 8 or 32
+    ;SHIFT_STEP       : positive               := 32    -- Largest shift per pass of the ALU : 1, 2, 4, 8, 16 or 32, ALU_WIDTH at most
+    ;RF_READ_PORTS    : positive               := 2     -- Read ports of the registers, 1 or 2
+
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
@@ -252,6 +263,17 @@ component Bedlam_top is
     ;FIFO_DEPTH       : positive               := 4          -- Depth of each FIFO of the UART, the SPI and the I2C, a power of 2
     ;DEBUG_ENABLE     : boolean                := false      -- Debug unit of the harts, on the JTAG pins
     ;NB_TRIGGERS      : natural                := 2          -- Hardware breakpoints of each hart (DEBUG_ENABLE)
+
+    -- Options of the harts, the same for all : see WardRV. Compile the program for
+    -- the same instruction set
+    ;RV32E            : boolean                := false      -- 16 registers instead of 32
+    ;ZMMUL            : boolean                := false      -- Multiplications
+    ;M                : boolean                := false      -- Multiplications and divisions
+    ;C                : boolean                := false      -- Compressed instructions
+    ;ALU_WIDTH        : positive               := 32         -- Bits computed by the ALU per cycle, 8 or 32
+    ;SHIFT_STEP       : positive               := 32         -- Largest shift per pass of the ALU : 1, 2, 4, 8, 16 or 32, ALU_WIDTH at most
+    ;RF_READ_PORTS    : positive               := 2          -- Read ports of the registers, 1 or 2
+
     ;SIM_RANDOM_INIT  : boolean                := false      -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port

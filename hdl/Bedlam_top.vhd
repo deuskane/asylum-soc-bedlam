@@ -18,6 +18,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Options of the harts
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -40,6 +41,17 @@ entity Bedlam_top is
     ;FIFO_DEPTH       : positive               := 4          -- Depth of each FIFO of the UART, the SPI and the I2C, a power of 2
     ;DEBUG_ENABLE     : boolean                := false      -- Debug unit of the harts, on the JTAG pins
     ;NB_TRIGGERS      : natural                := 2          -- Hardware breakpoints of each hart (DEBUG_ENABLE)
+
+    -- Options of the harts, the same for all : see WardRV. Compile the program for
+    -- the same instruction set
+    ;RV32E            : boolean                := false      -- 16 registers instead of 32
+    ;ZMMUL            : boolean                := false      -- Multiplications
+    ;M                : boolean                := false      -- Multiplications and divisions
+    ;C                : boolean                := false      -- Compressed instructions
+    ;ALU_WIDTH        : positive               := 32         -- Bits computed by the ALU per cycle, 8 or 32
+    ;SHIFT_STEP       : positive               := 32         -- Largest shift per pass of the ALU : 1, 2, 4, 8, 16 or 32, ALU_WIDTH at most
+    ;RF_READ_PORTS    : positive               := 2          -- Read ports of the registers, 1 or 2
+
     ;SIM_RANDOM_INIT  : boolean                := false      -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
@@ -147,6 +159,13 @@ begin  -- architecture rtl
     ,RAM_DEPTH        => RAM_DEPTH
     ,DEBUG_ENABLE     => DEBUG_ENABLE
     ,NB_TRIGGERS      => NB_TRIGGERS
+    ,RV32E            => RV32E
+    ,ZMMUL            => ZMMUL
+    ,M                => M
+    ,C                => C
+    ,ALU_WIDTH        => ALU_WIDTH
+    ,SHIFT_STEP       => SHIFT_STEP
+    ,RF_READ_PORTS    => RF_READ_PORTS
     ,SIM_RANDOM_INIT  => SIM_RANDOM_INIT
     )
     port map

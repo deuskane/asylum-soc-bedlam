@@ -35,19 +35,23 @@ use     asylum.string_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 library work;
+use     work.tb_Bedlam_cycles_pkg.all;
 use     work.tb_Bedlam_compute_pkg.all;
 use     work.tb_Bedlam_compute_in_pkg.all;
 use     work.tb_Bedlam_compute_debug_pkg.all;
 
 package tb_Bedlam_compute_tests_pkg is
 
-  constant C_TESTS : string := "boot,stack,ram,ext,local,in,in_wait,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset";
+  constant C_TESTS : string := "boot,stack,ram,ext,local,in,in_wait,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset,isa,cycles";
 
   -- Run the scenario name
   procedure run_test
     (constant name       : in    string
     ;constant nb_hart    : in    positive
     ;constant ram_depth  : in    positive
+    ;constant alu_width  : in    positive
+    ;constant shift_step : in    positive
+    ;constant rf_read_ports : in positive
     ;signal   clk        : in    std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
@@ -173,10 +177,32 @@ package body tb_Bedlam_compute_tests_pkg is
   end procedure test_swirq;
 
   -----------------------------------------------------------------------------
+  -- cycles : time of the additions and of the shifts, without the marks
+  -----------------------------------------------------------------------------
+  procedure test_cycles
+    (constant alu_width  : in    positive
+    ;constant shift_step : in    positive
+    ;constant rf_read_ports : in positive
+    ;signal   ext        : in    ext_t
+    ) is
+    variable marks       : marks_t;
+  begin
+    for i in marks'range loop
+      wait until unsigned(ext.verdict(0)) = i for C_TIMEOUT;
+      marks(i) := now;
+    end loop;
+    check_value(marks(5)-marks(4) - (marks(4)-marks(3)), C_NB_INST*add_cycles  (alu_width, rf_read_ports)*C_CLK_PERIOD, TB_ERROR, "Time of the additions", C_TB_SCOPE);
+    check_value(marks(6)-marks(5) - (marks(4)-marks(3)), C_NB_INST*shift_cycles(alu_width, shift_step   )*C_CLK_PERIOD, TB_ERROR, "Time of the shifts", C_TB_SCOPE);
+  end procedure test_cycles;
+
+  -----------------------------------------------------------------------------
   procedure run_test
     (constant name       : in    string
     ;constant nb_hart    : in    positive
     ;constant ram_depth  : in    positive
+    ;constant alu_width  : in    positive
+    ;constant shift_step : in    positive
+    ;constant rf_read_ports : in positive
     ;signal   clk        : in    std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
@@ -200,6 +226,8 @@ package body tb_Bedlam_compute_tests_pkg is
     elsif string_eq(name, "debug_reset") then test_debug_reset(nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_bus"  ) then test_debug_bus  (nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_bus_reset") then test_debug_bus_reset(jtag_if);
+    elsif string_eq(name, "isa"        ) then check_verdict(nb_hart, C_PASS, ext);
+    elsif string_eq(name, "cycles"     ) then test_cycles  (alu_width, shift_step, rf_read_ports, ext);
     else
       alert(TB_ERROR, "Unknown test """ & name & """ (tests : " & C_TESTS & ")", C_TB_SCOPE);
     end if;

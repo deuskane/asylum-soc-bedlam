@@ -1,81 +1,96 @@
-_sim_compute                      : Simulation of Bedlam_compute (UVVM) - base of sim_compute_*, leading _ keeps it out of the CI and of nonreg_sim
-_sim_compute_openocd              : OpenOCD + GDB co-simulation of Bedlam_compute - base of sim_compute_*_openocd_*, leading _ keeps it out of the CI and of nonreg_sim
-_sim_connectivity                 : Simulation of Bedlam_connectivity (UVVM) - base of sim_connectivity_*, leading _ keeps it out of the CI and of nonreg_sim
-_sim_top                          : Simulation of Bedlam_top (UVVM) - base of sim_top_*, leading _ keeps it out of the CI and of nonreg_sim
-default                           : Default Target
-lint_ghdl                         : Lint with GHDL (-Wall analysis and elaboration of Bedlam_compute)
-lint_ghdl_connectivity            : Lint with GHDL (-Wall analysis and elaboration of Bedlam_connectivity)
-lint_ghdl_synth_compute_1h        : Synthesis check of Bedlam_compute, 1 hart
-lint_ghdl_synth_compute_2h        : Synthesis check of Bedlam_compute, 2 harts
-lint_ghdl_synth_compute_4h        : Synthesis check of Bedlam_compute, 4 harts
-lint_ghdl_synth_compute_4h_debug  : Synthesis check of Bedlam_compute, 4 harts and their debug unit
-lint_ghdl_synth_connectivity      : Synthesis check of Bedlam_connectivity
-lint_ghdl_synth_top               : Synthesis check of Bedlam_top, 2 harts
-lint_ghdl_synth_top_debug         : Synthesis check of Bedlam_top, 2 harts and their debug unit
-lint_ghdl_top                     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_top)
-sim_compute_1h_boot               : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
-sim_compute_2h_boot               : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
-sim_compute_2h_debug_bus          : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses to the bus through JTAG, every target, the harts run
-sim_compute_2h_debug_bus_reset    : Simulation of Bedlam_compute (UVVM) - 2 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
-sim_compute_2h_debug_halt         : Simulation of Bedlam_compute (UVVM) - 2 harts - each hart halted then resumed through JTAG, the others run
-sim_compute_2h_debug_reset        : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
-sim_compute_2h_ext                : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
-sim_compute_2h_gic                : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
-sim_compute_2h_in                 : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
-sim_compute_2h_in_wait            : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
-sim_compute_2h_link               : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
-sim_compute_2h_local              : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local and global addresses
-sim_compute_2h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
-sim_compute_2h_openocd_bus        : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
-sim_compute_2h_openocd_ram        : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM written and read from the thread of each hart
-sim_compute_2h_openocd_reset      : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - reset of the cluster, every hart halts on its first instruction
-sim_compute_2h_openocd_step       : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - stepi and finish on hart 0
-sim_compute_2h_ram                : Simulation of Bedlam_compute (UVVM) - 2 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
-sim_compute_2h_stack              : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
-sim_compute_2h_swirq              : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
-sim_compute_4h_boot               : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
-sim_compute_4h_debug_bus          : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses to the bus through JTAG, every target, the harts run
-sim_compute_4h_debug_bus_reset    : Simulation of Bedlam_compute (UVVM) - 4 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
-sim_compute_4h_debug_halt         : Simulation of Bedlam_compute (UVVM) - 4 harts - each hart halted then resumed through JTAG, the others run
-sim_compute_4h_debug_reset        : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
-sim_compute_4h_ext                : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
-sim_compute_4h_gic                : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
-sim_compute_4h_in                 : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
-sim_compute_4h_in_wait            : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters while every hart waits for them
-sim_compute_4h_link               : Simulation of Bedlam_compute (UVVM) - 4 harts - mailbox of each face, interrupt of the links
-sim_compute_4h_local              : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local and global addresses
-sim_compute_4h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
-sim_compute_4h_openocd_bus        : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM read and written while the harts run
-sim_compute_4h_openocd_ram        : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart
-sim_compute_4h_openocd_reset      : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - reset of the cluster, every hart halts on its first instruction
-sim_compute_4h_openocd_step       : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - stepi and finish on hart 0
-sim_compute_4h_ram                : Simulation of Bedlam_compute (UVVM) - 4 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
-sim_compute_4h_stack              : Simulation of Bedlam_compute (UVVM) - 4 harts - one stack per hart
-sim_compute_4h_swirq              : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
-sim_connectivity_crc              : Simulation of Bedlam_connectivity (UVVM) - CRC-16 of Modbus
-sim_connectivity_gpio             : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
-sim_connectivity_i2c              : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz
-sim_connectivity_link             : Simulation of Bedlam_connectivity (UVVM) - each face goes through to the opposite one
-sim_connectivity_map              : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, addresses without peripheral
-sim_connectivity_pwm              : Simulation of Bedlam_connectivity (UVVM) - period and high time of the pin
-sim_connectivity_reset            : Simulation of Bedlam_connectivity (UVVM) - reset values of the registers of each peripheral and of the pins
-sim_connectivity_spi              : Simulation of Bedlam_connectivity (UVVM) - a byte exchanged with each of the 4 slaves, interrupt
-sim_connectivity_spinlock         : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
-sim_connectivity_timer            : Simulation of Bedlam_connectivity (UVVM) - period between two interrupts
-sim_connectivity_uart             : Simulation of Bedlam_connectivity (UVVM) - bytes through a cable, baud rate, CTS# and RTS#, interrupt
-sim_mesh_bus                      : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
-sim_mesh_link                     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
-sim_top_1h_hello                  : Simulation of Bedlam_top (UVVM) - 1 hart - a line on the UART
-sim_top_2h_address                : Simulation of Bedlam_top (UVVM) - 2 harts - places of the clusters, places without cluster, CRC, spinlock
-sim_top_2h_debug_bus              : Simulation of Bedlam_top (UVVM) - 2 harts - pins read and written through JTAG
-sim_top_2h_debug_reset            : Simulation of Bedlam_top (UVVM) - 2 harts - reset by the debugger, peripherals included
-sim_top_2h_gpio                   : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO
-sim_top_2h_hello                  : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, kept whole by a lock
-sim_top_2h_i2c                    : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM)
-sim_top_2h_pwm                    : Simulation of Bedlam_top (UVVM) - 2 harts - period and high time of the pin
-sim_top_2h_reset                  : Simulation of Bedlam_top (UVVM) - 2 harts - reset pin, it does not wait for the clock
-sim_top_2h_spi                    : Simulation of Bedlam_top (UVVM) - 2 harts - a byte exchanged with each of the 4 slaves, one on 8 data lines, interrupt
-sim_top_2h_timer                  : Simulation of Bedlam_top (UVVM) - 2 harts - interrupt of the timer
-sim_top_2h_uart                   : Simulation of Bedlam_top (UVVM) - 2 harts - echo by the interrupt of the UART, CTS# and RTS#
-sim_top_4h_hello                  : Simulation of Bedlam_top (UVVM) - 4 harts - a line of each hart on the UART, kept whole by a lock
+_sim_compute                               : Simulation of Bedlam_compute (UVVM) - base of sim_compute_*, leading _ keeps it out of the CI and of nonreg_sim
+_sim_compute_openocd                       : OpenOCD + GDB co-simulation of Bedlam_compute - base of sim_compute_*_openocd_*, leading _ keeps it out of the CI and of nonreg_sim
+_sim_connectivity                          : Simulation of Bedlam_connectivity (UVVM) - base of sim_connectivity_*, leading _ keeps it out of the CI and of nonreg_sim
+_sim_top                                   : Simulation of Bedlam_top (UVVM) - base of sim_top_*, leading _ keeps it out of the CI and of nonreg_sim
+default                                    : Default Target
+lint_ghdl                                  : Lint with GHDL (-Wall analysis and elaboration of Bedlam_compute)
+lint_ghdl_connectivity                     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_connectivity)
+lint_ghdl_synth_compute_1h                 : Synthesis check of Bedlam_compute, 1 hart
+lint_ghdl_synth_compute_2h                 : Synthesis check of Bedlam_compute, 2 harts
+lint_ghdl_synth_compute_2h_mc              : Synthesis check of Bedlam_compute, 2 harts with M and C
+lint_ghdl_synth_compute_2h_small           : Synthesis check of Bedlam_compute, 2 harts, the smallest ones
+lint_ghdl_synth_compute_4h                 : Synthesis check of Bedlam_compute, 4 harts
+lint_ghdl_synth_compute_4h_debug           : Synthesis check of Bedlam_compute, 4 harts and their debug unit
+lint_ghdl_synth_connectivity               : Synthesis check of Bedlam_connectivity
+lint_ghdl_synth_top                        : Synthesis check of Bedlam_top, 2 harts
+lint_ghdl_synth_top_debug                  : Synthesis check of Bedlam_top, 2 harts and their debug unit
+lint_ghdl_top                              : Lint with GHDL (-Wall analysis and elaboration of Bedlam_top)
+sim_compute_1h_boot                        : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
+sim_compute_1h_cycles                      : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, default options
+sim_compute_1h_cycles_alu_width            : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, ALU_WIDTH = 8
+sim_compute_1h_cycles_rf_read_ports        : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, RF_READ_PORTS = 1
+sim_compute_1h_cycles_shift_step           : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, SHIFT_STEP = 4
+sim_compute_2h_boot                        : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
+sim_compute_2h_debug_bus                   : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses to the bus through JTAG, every target, the harts run
+sim_compute_2h_debug_bus_reset             : Simulation of Bedlam_compute (UVVM) - 2 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
+sim_compute_2h_debug_halt                  : Simulation of Bedlam_compute (UVVM) - 2 harts - each hart halted then resumed through JTAG, the others run
+sim_compute_2h_debug_reset                 : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
+sim_compute_2h_ext                         : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
+sim_compute_2h_gic                         : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
+sim_compute_2h_in                          : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+sim_compute_2h_in_wait                     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
+sim_compute_2h_isa                         : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, default options
+sim_compute_2h_isa_c                       : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, C
+sim_compute_2h_isa_m                       : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, M
+sim_compute_2h_isa_rv32e                   : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, RV32E
+sim_compute_2h_isa_zmmul                   : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, ZMMUL
+sim_compute_2h_link                        : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
+sim_compute_2h_local                       : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local and global addresses
+sim_compute_2h_openocd_breakpoint          : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
+sim_compute_2h_openocd_bus                 : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
+sim_compute_2h_openocd_ram                 : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM written and read from the thread of each hart
+sim_compute_2h_openocd_reset               : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - reset of the cluster, every hart halts on its first instruction
+sim_compute_2h_openocd_step                : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - stepi and finish on hart 0
+sim_compute_2h_ram                         : Simulation of Bedlam_compute (UVVM) - 2 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+sim_compute_2h_stack                       : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
+sim_compute_2h_swirq                       : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
+sim_compute_4h_boot                        : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
+sim_compute_4h_debug_bus                   : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses to the bus through JTAG, every target, the harts run
+sim_compute_4h_debug_bus_reset             : Simulation of Bedlam_compute (UVVM) - 4 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
+sim_compute_4h_debug_halt                  : Simulation of Bedlam_compute (UVVM) - 4 harts - each hart halted then resumed through JTAG, the others run
+sim_compute_4h_debug_reset                 : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
+sim_compute_4h_ext                         : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
+sim_compute_4h_gic                         : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
+sim_compute_4h_in                          : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+sim_compute_4h_in_wait                     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters while every hart waits for them
+sim_compute_4h_link                        : Simulation of Bedlam_compute (UVVM) - 4 harts - mailbox of each face, interrupt of the links
+sim_compute_4h_local                       : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local and global addresses
+sim_compute_4h_openocd_breakpoint          : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
+sim_compute_4h_openocd_bus                 : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM read and written while the harts run
+sim_compute_4h_openocd_ram                 : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart
+sim_compute_4h_openocd_reset               : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - reset of the cluster, every hart halts on its first instruction
+sim_compute_4h_openocd_step                : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - stepi and finish on hart 0
+sim_compute_4h_ram                         : Simulation of Bedlam_compute (UVVM) - 4 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+sim_compute_4h_stack                       : Simulation of Bedlam_compute (UVVM) - 4 harts - one stack per hart
+sim_compute_4h_swirq                       : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
+sim_connectivity_crc                       : Simulation of Bedlam_connectivity (UVVM) - CRC-16 of Modbus
+sim_connectivity_gpio                      : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
+sim_connectivity_i2c                       : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz
+sim_connectivity_link                      : Simulation of Bedlam_connectivity (UVVM) - each face goes through to the opposite one
+sim_connectivity_map                       : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, addresses without peripheral
+sim_connectivity_pwm                       : Simulation of Bedlam_connectivity (UVVM) - period and high time of the pin
+sim_connectivity_reset                     : Simulation of Bedlam_connectivity (UVVM) - reset values of the registers of each peripheral and of the pins
+sim_connectivity_spi                       : Simulation of Bedlam_connectivity (UVVM) - a byte exchanged with each of the 4 slaves, interrupt
+sim_connectivity_spinlock                  : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
+sim_connectivity_timer                     : Simulation of Bedlam_connectivity (UVVM) - period between two interrupts
+sim_connectivity_uart                      : Simulation of Bedlam_connectivity (UVVM) - bytes through a cable, baud rate, CTS# and RTS#, interrupt
+sim_mesh_bus                               : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
+sim_mesh_link                              : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
+sim_top_1h_cycles_alu_width                : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, ALU_WIDTH = 8
+sim_top_1h_cycles_shift_step_rf_read_ports : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, SHIFT_STEP = 4 and RF_READ_PORTS = 1
+sim_top_1h_hello                           : Simulation of Bedlam_top (UVVM) - 1 hart - a line on the UART
+sim_top_2h_address                         : Simulation of Bedlam_top (UVVM) - 2 harts - places of the clusters, places without cluster, CRC, spinlock
+sim_top_2h_debug_bus                       : Simulation of Bedlam_top (UVVM) - 2 harts - pins read and written through JTAG
+sim_top_2h_debug_reset                     : Simulation of Bedlam_top (UVVM) - 2 harts - reset by the debugger, peripherals included
+sim_top_2h_gpio                            : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO
+sim_top_2h_hello                           : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, kept whole by a lock
+sim_top_2h_i2c                             : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM)
+sim_top_2h_isa_m                           : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, M
+sim_top_2h_isa_rv32ec_zmmul                : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, RV32E, ZMMUL and C
+sim_top_2h_pwm                             : Simulation of Bedlam_top (UVVM) - 2 harts - period and high time of the pin
+sim_top_2h_reset                           : Simulation of Bedlam_top (UVVM) - 2 harts - reset pin, it does not wait for the clock
+sim_top_2h_spi                             : Simulation of Bedlam_top (UVVM) - 2 harts - a byte exchanged with each of the 4 slaves, one on 8 data lines, interrupt
+sim_top_2h_timer                           : Simulation of Bedlam_top (UVVM) - 2 harts - interrupt of the timer
+sim_top_2h_uart                            : Simulation of Bedlam_top (UVVM) - 2 harts - echo by the interrupt of the UART, CTS# and RTS#
+sim_top_4h_hello                           : Simulation of Bedlam_top (UVVM) - 4 harts - a line of each hart on the UART, kept whole by a lock
 

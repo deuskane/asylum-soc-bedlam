@@ -45,6 +45,13 @@ entity tb_Bedlam_compute is
     (TEST             : string   := "boot" -- Scenario (C_TESTS)
     ;NB_HART          : positive := 2      -- Harts of the DUT, also NB_HART of the program
     ;DEBUG_ENABLE     : boolean  := false  -- Scenarios debug_*
+    ;RV32E            : boolean  := false  -- Options of the harts, and -march of the program
+    ;ZMMUL            : boolean  := false
+    ;M                : boolean  := false
+    ;C                : boolean  := false
+    ;ALU_WIDTH        : positive := 32
+    ;SHIFT_STEP       : positive := 32
+    ;RF_READ_PORTS    : positive := 2
     );
 end entity tb_Bedlam_compute;
 
@@ -95,6 +102,13 @@ begin
     ,NB_HART          => NB_HART
     ,RAM_DEPTH        => C_RAM_DEPTH
     ,DEBUG_ENABLE     => DEBUG_ENABLE
+    ,RV32E            => RV32E
+    ,ZMMUL            => ZMMUL
+    ,M                => M
+    ,C                => C
+    ,ALU_WIDTH        => ALU_WIDTH
+    ,SHIFT_STEP       => SHIFT_STEP
+    ,RF_READ_PORTS    => RF_READ_PORTS
     ,SIM_RANDOM_INIT  => true
     )
     port map
@@ -165,7 +179,7 @@ begin
     wait until falling_edge(clk);
     arst_b <= '1';
 
-    run_test(TEST, NB_HART, C_RAM_DEPTH, clk, its, ext, sbi_ini.cs, hold, sbi_if, jtag_if);
+    run_test(TEST, NB_HART, C_RAM_DEPTH, ALU_WIDTH, SHIFT_STEP, RF_READ_PORTS, clk, its, ext, sbi_ini.cs, hold, sbi_if, jtag_if);
 
     report_alert_counters(FINAL);
     std.env.stop;

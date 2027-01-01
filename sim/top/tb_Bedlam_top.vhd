@@ -17,6 +17,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Scenarios isa and cycles
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -42,12 +43,20 @@ use     asylum.GPIO_irq_csr_pkg.all;
 
 library work;
 use     work.tb_Bedlam_dmi_pkg.all;
+use     work.tb_Bedlam_cycles_pkg.all;
 
 entity tb_Bedlam_top is
   generic
     (TEST             : string   := "hello"
     ;NB_HART          : positive := 2       -- Harts of the DUT, also NB_HART of the program
     ;DEBUG_ENABLE     : boolean  := false
+    ;RV32E            : boolean  := false  -- Options of the harts, and -march of the program
+    ;ZMMUL            : boolean  := false
+    ;M                : boolean  := false
+    ;C                : boolean  := false
+    ;ALU_WIDTH        : positive := 32
+    ;SHIFT_STEP       : positive := 32
+    ;RF_READ_PORTS    : positive := 2
     );
 end entity tb_Bedlam_top;
 
@@ -112,6 +121,13 @@ begin
     ,NB_HART          => NB_HART
     ,FIFO_DEPTH       => C_FIFO_DEPTH
     ,DEBUG_ENABLE     => DEBUG_ENABLE
+    ,RV32E            => RV32E
+    ,ZMMUL            => ZMMUL
+    ,M                => M
+    ,C                => C
+    ,ALU_WIDTH        => ALU_WIDTH
+    ,SHIFT_STEP       => SHIFT_STEP
+    ,RF_READ_PORTS    => RF_READ_PORTS
     ,SIM_RANDOM_INIT  => true
     )
     port map
@@ -232,6 +248,20 @@ begin
       wait until uart_tx = '0' for 5*C_FRAME;
       check_value(uart_tx, '1', error, "UART : nothing after the last line", C_TB_SCOPE);
     end procedure test_hello;
+
+    ---------------------------------------------------------------------------
+    -- cycles : time of the additions and of the shifts, without the marks
+    ---------------------------------------------------------------------------
+    procedure test_cycles is
+      variable marks    : marks_t;
+    begin
+      for i in marks'range loop
+        wait until unsigned(to_x01(gpio_verdict)) = i for C_TIMEOUT;
+        marks(i) := now;
+      end loop;
+      check_value(marks(5)-marks(4) - (marks(4)-marks(3)), C_NB_INST*add_cycles  (ALU_WIDTH, RF_READ_PORTS)*C_CLK_PERIOD, error, "Time of the additions", C_TB_SCOPE);
+      check_value(marks(6)-marks(5) - (marks(4)-marks(3)), C_NB_INST*shift_cycles(ALU_WIDTH, SHIFT_STEP   )*C_CLK_PERIOD, error, "Time of the shifts", C_TB_SCOPE);
+    end procedure test_cycles;
 
     ---------------------------------------------------------------------------
     -- gpio : bank 1 = not bank 0, one pin at a time then all
@@ -457,6 +487,8 @@ begin
 
     if    TEST = "hello"       then test_hello;
     elsif TEST = "address"     then wait_verdict(C_PASS);
+    elsif TEST = "isa"         then wait_verdict(C_PASS);
+    elsif TEST = "cycles"      then test_cycles;
     elsif TEST = "gpio"        then test_gpio;
     elsif TEST = "uart"        then test_uart;
     elsif TEST = "spi"         then test_spi;
