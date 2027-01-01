@@ -14,7 +14,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
--- 2027-01-01  1.1      mrosiere Scenarios debug_halt, debug_reset
+-- 2027-01-01  1.1      mrosiere Scenarios debug_*
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -37,7 +37,7 @@ use     work.tb_Bedlam_compute_debug_pkg.all;
 
 package tb_Bedlam_compute_tests_pkg is
 
-  constant C_TESTS : string := "boot,stack,ram,ext,gic,swirq,debug_halt,debug_reset";
+  constant C_TESTS : string := "boot,stack,ram,ext,gic,swirq,debug_halt,debug_reset,debug_bus,debug_bus_reset";
 
   -- Run the scenario name
   procedure run_test
@@ -187,6 +187,8 @@ package body tb_Bedlam_compute_tests_pkg is
     elsif string_eq(name, "swirq"      ) then test_swirq   (nb_hart, ext);
     elsif string_eq(name, "debug_halt" ) then test_debug_halt (cluster_id, nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_reset") then test_debug_reset(nb_hart, ext, jtag_if);
+    elsif string_eq(name, "debug_bus"  ) then test_debug_bus  (nb_hart, ext, jtag_if);
+    elsif string_eq(name, "debug_bus_reset") then test_debug_bus_reset(jtag_if);
     else
       alert(TB_ERROR, "Unknown test """ & name & """ (tests : " & C_TESTS & ")", C_TB_SCOPE);
     end if;

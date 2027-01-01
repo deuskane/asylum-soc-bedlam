@@ -27,7 +27,7 @@ import sys
 import gdb
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from   gdb_lib import check, run, u32, flush, monitor_value, cause
+from   gdb_lib import check, run, u32, flush, monitor_value, mdw, cause
 from   gdb_lib import connect, halt, resume, openocd_log, main
 from   gdb_lib import TRIGGER, HALTREQ
 
@@ -35,6 +35,7 @@ NB_HART       = int(os.environ["NB_HART"])
 CLUSTER_ID    = 0x5A                               # tb_Bedlam_openocd
 HALTSUM0      = 0x40                               # DMI address
 ALL_HALTED    = 2**NB_HART - 1
+RAM_FREE      = 0x80000100                         # Between .bss and the stacks
 
 #--------------------------------------------
 #--------------------------------------------
@@ -125,18 +126,38 @@ def test_ram():
     stop_at("count_first")
     for hart in range(NB_HART):
         select(hart)
-        run(f"set var count[{hart}] = {0x01000000*(hart + 1)}")
+        run(f"set var *(unsigned int *){RAM_FREE + 4*hart:#x} = {0xCAFE0000 + hart:#x}")
     flush()
     for hart in range(NB_HART):
         select(NB_HART - 1 - hart)
-        check(u32(f"count[{hart}]") == 0x01000000*(hart + 1), f"count[{hart}] written by hart {hart}, read by hart {NB_HART - 1 - hart}")
+        check(u32(f"*(unsigned int *){RAM_FREE + 4*hart:#x}") == 0xCAFE0000 + hart, f"word written by hart {hart}, read by hart {NB_HART - 1 - hart}")
+    # Only hart 0 is at the start of its function : another one can be between
+    # the read and the write of its count, and would overwrite a new value
+    select(0)
+    run(f"set var count[0] = {0x01000000}")
+    before = [u32(f"count[{hart}]") for hart in range(NB_HART)]
     resume()
     check(monitor_value(f"riscv dmi_read {HALTSUM0:#x}") == 0, "every hart runs")
     halt()
     check(monitor_value(f"riscv dmi_read {HALTSUM0:#x}") == ALL_HALTED, "every hart halted")
     for hart in range(NB_HART):
-        count = u32(f"count[{hart}]") - 0x01000000*(hart + 1)
-        check(0 < count < 0x01000000, f"hart {hart} has counted {count} times from the value written")
+        count = u32(f"count[{hart}]") - before[hart]
+        check(0 < count < 0x01000000, f"hart {hart} has counted {count} times" + " from the value written" * (hart == 0))
+
+#--------------------------------------------
+#--------------------------------------------
+def test_bus():
+    reset_halt()
+    stop_at("count_first")
+    count = u32("&count")
+    resume()
+    for hart in range(NB_HART):
+        run(f"monitor targets compute.hart{hart}")
+        first = mdw(count + 4*hart)
+        check(first is not None and mdw(count + 4*hart) not in (None, first), f"count[{hart}] read while the harts run")
+        run(f"monitor mww {RAM_FREE:#x} {0xCAFE0000 + hart:#x}")
+        check(mdw(RAM_FREE) == 0xCAFE0000 + hart, f"RAM written while the harts run, target compute.hart{hart}")
+    check(monitor_value(f"riscv dmi_read {HALTSUM0:#x}") == 0, "every hart runs")
 
 #--------------------------------------------
 # Main

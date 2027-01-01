@@ -12,7 +12,9 @@
 --              One interconnect, one access at a time. An access outside the
 --              cluster leaves through sbi_ini_o.
 --              With DEBUG_ENABLE, one debug unit (one JTAG TAP) for all the
---              harts : hart h of the debugger is hart h of the cluster.
+--              harts : hart h of the debugger is hart h of the cluster. It is
+--              also a master of the interconnect : the debugger accesses the
+--              bus without the harts, while they run.
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
@@ -36,6 +38,7 @@ use     asylum.GPIO_csr_pkg.all;
 use     asylum.GIC_pkg.all;
 use     asylum.GIC_csr_pkg.all;
 use     asylum.jtag_pkg.all;
+use     asylum.WardRV_pkg.all;
 use     asylum.WardRV_debug_pkg.all;
 use     asylum.ROM_compute_pkg.all;
 use     asylum.Bedlam_pkg.all;
@@ -103,10 +106,14 @@ architecture rtl of Bedlam_compute is
     return width;
   end function target_addr_width;
 
-  -- Harts -> interconnect
-  signal   hart_inis             : sbi_inis_t(NB_HART-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
-                                                                  wdata(SBI_DATA_WIDTH   -1 downto 0));
-  signal   hart_tgts             : sbi_tgts_t(NB_HART-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
+  -- Masters of the interconnect : harts, and last the debug unit
+  constant MASTER_DEBUG          : natural  := NB_HART;
+  constant NB_MASTER             : positive := NB_HART + boolean'pos(DEBUG_ENABLE);
+
+  -- Masters -> interconnect
+  signal   master_inis           : sbi_inis_t(NB_MASTER-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                                                    wdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   master_tgts           : sbi_tgts_t(NB_MASTER-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
 
   -- Interconnect -> targets
   signal   target_inis           : sbi_inis_t(NB_TARGET-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
@@ -156,8 +163,8 @@ begin  -- architecture rtl
       ,ics_o             => ics
       ,iaddr_o           => iaddr
       ,idata_i           => idata
-      ,sbi_ini_o         => hart_inis(h)
-      ,sbi_tgt_i         => hart_tgts(h)
+      ,sbi_ini_o         => master_inis(h)
+      ,sbi_tgt_i         => master_tgts(h)
       ,interrupt_i       => itm
       ,interrupt_ack_o   => open
       ,dbg_hart_req_i    => dbg_hart_reqs(h)
@@ -218,13 +225,13 @@ begin  -- architecture rtl
   end generate gen_hart;
 
   -----------------------------------------------------------------------------
-  -- Interconnect. Round-robin : every hart gets its turn, whatever the
+  -- Interconnect. Round-robin : every master gets its turn, whatever the
   -- accesses of the others
   -----------------------------------------------------------------------------
   ins_icn : sbi_icn
     generic map
     (NAME                   => "ICN_COMPUTE"
-    ,NB_MASTER              => NB_HART
+    ,NB_MASTER              => NB_MASTER
     ,MASTER_SEL             => "roundrobin"
     ,NB_TARGET              => NB_TARGET
     ,TARGET_SEL             => "or"
@@ -237,8 +244,8 @@ begin  -- architecture rtl
     (clk_i                  => clk_i
     ,cke_i                  => '1'
     ,arst_b_i               => sys_arst_b
-    ,sbi_inis_i             => hart_inis
-    ,sbi_tgts_o             => hart_tgts
+    ,sbi_inis_i             => master_inis
+    ,sbi_tgts_o             => master_tgts
     ,sbi_inis_o             => target_inis
     ,sbi_tgts_i             => target_tgts
     );
@@ -266,11 +273,15 @@ begin  -- architecture rtl
   -- Debug unit : one for all the harts
   -----------------------------------------------------------------------------
   gen_debug : if DEBUG_ENABLE generate
+    signal sba_dmem_ini          : dmem_ini_t;
+    signal sba_dmem_tgt          : dmem_tgt_t;
+  begin
     ins_debug : entity asylum.WardRV_debug
       generic map
       (NB_HART           => NB_HART
       ,IDCODE_VALUE      => x"1B0" & std_logic_vector(to_unsigned(CLUSTER_ID, 8)) & x"001"
       ,TRST_ENABLE       => false
+      ,SBA_ENABLE        => true
       )
       port map
       (jtag_ini_i        => jtag_ini_i
@@ -282,7 +293,20 @@ begin  -- architecture rtl
       ,dbg_mem_ini_i     => dbg_mem_inis
       ,dbg_mem_tgt_o     => dbg_mem_tgts
       ,ndmreset_o        => ndmreset
-      ,sba_dmem_ini_o    => open
+      ,sba_dmem_ini_o    => sba_dmem_ini
+      ,sba_dmem_tgt_i    => sba_dmem_tgt
+      );
+
+    -- Accesses of the debugger to the bus, one per byte. An access
+    -- interrupted by ndmreset starts again after the reset
+    ins_sba_dmem2sbi : entity asylum.dmem2sbi
+      port map
+      (clk_i             => clk_i
+      ,arst_b_i          => sys_arst_b
+      ,dmem_ini_i        => sba_dmem_ini
+      ,dmem_tgt_o        => sba_dmem_tgt
+      ,sbi_ini_o         => master_inis(MASTER_DEBUG)
+      ,sbi_tgt_i         => master_tgts(MASTER_DEBUG)
       );
   end generate gen_debug;
 

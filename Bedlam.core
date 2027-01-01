@@ -19,7 +19,8 @@ CAPI=2:
 # 2027-01-01  0.1.0    mrosiere Restart from an empty core : compute cluster
 #                               (Bedlam_compute), 32-bit addresses, 8-bit data
 # 2027-01-01  0.2.0    mrosiere Bedlam_compute : debug unit of the cluster
-#                               (DEBUG_ENABLE), one TAP for all the harts ;
+#                               (DEBUG_ENABLE), one TAP for all the harts, direct
+#                               access to the bus ;
 #                               OpenOCD + GDB co-simulation
 #-----------------------------------------------------------------------------
 
@@ -302,6 +303,22 @@ targets:
     parameters      : [TEST=debug_reset, NB_HART=2, DEBUG_ENABLE=true]
 
   #---------------------------------------
+  sim_compute_2h_debug_bus :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses to the bus through JTAG, every target, the harts run
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_bus, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_2h_debug_bus_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_bus_reset, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
   sim_compute_4h_debug_halt :
   #---------------------------------------
     << : *sim_compute
@@ -316,6 +333,22 @@ targets:
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
     generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=debug_reset, NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_bus :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses to the bus through JTAG, every target, the harts run
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_bus, NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_bus_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_bus_reset, NB_HART=4, DEBUG_ENABLE=true]
 
   #---------------------------------------
   # OpenOCD + GDB co-simulation (tb_Bedlam_openocd), one target per scenario
@@ -371,6 +404,14 @@ targets:
     parameters      : [TEST=ram, NB_HART=2]
 
   #---------------------------------------
+  sim_compute_2h_openocd_bus :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=bus, NB_HART=2]
+
+  #---------------------------------------
   sim_compute_4h_openocd_reset :
   #---------------------------------------
     << : *sim_openocd
@@ -401,6 +442,14 @@ targets:
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart
     generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=ram, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_bus :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM read and written while the harts run
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=bus, NB_HART=4]
 
 #=========================================
 scripts:

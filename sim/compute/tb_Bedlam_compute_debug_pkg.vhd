@@ -27,7 +27,9 @@ library asylum_uvvm;
 use     asylum_uvvm.jtag_bfm_pkg.all;
 
 library asylum;
+use     asylum.GIC_csr_pkg.all;
 use     asylum.WardRV_debug_pkg.all;
+use     asylum.Bedlam_pkg.all;
 
 library work;
 use     work.tb_Bedlam_compute_pkg.all;
@@ -47,6 +49,19 @@ package tb_Bedlam_compute_debug_pkg is
     (constant nb_hart    : in    positive
     ;signal   ext        : in    ext_t
     ;signal   jtag_if    : inout t_jtag_if
+    );
+
+  -- debug_bus : the debugger accesses every target of the bus, the harts run
+  procedure test_debug_bus
+    (constant nb_hart    : in    positive
+    ;signal   ext        : in    ext_t
+    ;signal   jtag_if    : inout t_jtag_if
+    );
+
+  -- debug_bus_reset : an access of the debugger during the reset of the cluster
+  -- ends after it, the RAM has kept its content
+  procedure test_debug_bus_reset
+    (signal   jtag_if    : inout t_jtag_if
     );
 
 end package tb_Bedlam_compute_debug_pkg;
@@ -72,6 +87,12 @@ package body tb_Bedlam_compute_debug_pkg is
   constant C_ACKRESET    : word_t := x"10000001";
   constant C_NDMRESET    : word_t := x"00000003";
   constant C_NOREQ       : word_t := x"00000001";
+
+  -- sbcs : sbversion 1, sbasize 32, accesses of 8, 16 and 32 bits
+  constant C_SBCS        : word_t := x"20000407";
+  constant C_SBBUSY      : word_t := x"00200000";
+  constant C_SBREAD      : word_t := x"00100000"; -- sbreadonaddr : a write of the address starts a read
+  constant C_SBAUTO      : word_t := x"00018000"; -- sbautoincrement, sbreadondata
 
   function dmcontrol(hart : natural; request : word_t) return word_t is
   begin
@@ -216,5 +237,123 @@ package body tb_Bedlam_compute_debug_pkg is
       dmi_check(DM_DMSTATUS , dmstatus("11--", "1100"), "dmstatus : hart " & to_string(h) & " runs after a reset", jtag_if);
     end loop;
   end procedure test_debug_reset;
+
+  -----------------------------------------------------------------------------
+  -- Access of the debugger to the bus. size : 1, 2 or 4 bytes
+  -----------------------------------------------------------------------------
+  function sbaccess(size : positive) return word_t is
+  begin
+    return word_t(shift_left(to_unsigned(size/2, 32), 17)); -- 0, 1, 2
+  end function sbaccess;
+
+  procedure bus_write
+    (constant size       : in    positive
+    ;constant addr       : in    bedlam_addr_t
+    ;constant data       : in    word_t
+    ;signal   jtag_if    : inout t_jtag_if
+    ) is
+  begin
+    dmi_write(DM_SBCS      , sbaccess(size), jtag_if);
+    dmi_write(DM_SBADDRESS0, addr          , jtag_if);
+    dmi_write(DM_SBDATA0   , data          , jtag_if);
+    dmi_check(DM_SBCS      , C_SBCS or sbaccess(size), "sbcs : no error, write at x" & to_hstring(addr) & " ended", jtag_if);
+  end procedure bus_write;
+
+  procedure bus_check
+    (constant size       : in    positive
+    ;constant addr       : in    bedlam_addr_t
+    ;constant expected   : in    word_t
+    ;constant msg        : in    string
+    ;signal   jtag_if    : inout t_jtag_if
+    ) is
+  begin
+    dmi_write(DM_SBCS      , sbaccess(size) or C_SBREAD, jtag_if);
+    dmi_write(DM_SBADDRESS0, addr                      , jtag_if);
+    dmi_check(DM_SBCS      , C_SBCS or sbaccess(size) or C_SBREAD, "sbcs : no error, read at x" & to_hstring(addr) & " ended", jtag_if);
+    dmi_check(DM_SBDATA0   , expected, msg, jtag_if);
+  end procedure bus_check;
+
+  -- Part of the RAM that test_debug.c does not use : after .bss, before the stacks
+  function ram_addr(offset : natural) return bedlam_addr_t is
+  begin
+    return bedlam_addr_t(unsigned(BEDLAM_RAM_BA) + 16#100# + offset);
+  end function ram_addr;
+
+  function hart_addr(hart : natural; offset : natural) return bedlam_addr_t is
+  begin
+    return bedlam_addr_t(unsigned(BEDLAM_HART_BA) + hart * 2**BEDLAM_HART_ADDR_WIDTH + offset);
+  end function hart_addr;
+
+  -----------------------------------------------------------------------------
+  procedure test_debug_bus
+    (constant nb_hart    : in    positive
+    ;signal   ext        : in    ext_t
+    ;signal   jtag_if    : inout t_jtag_if
+    ) is
+    constant C_ALL       : std_logic_vector(nb_hart-1 downto 0) := (others => '1');
+    variable v_word      : words_t(0 to C_MAX_HART-1);
+  begin
+    jtag_reset("Test-Logic-Reset", jtag_if, C_TB_SCOPE, config => C_JTAG_CONFIG);
+    dmi_write(DM_DMCONTROL, C_NOREQ, jtag_if);
+    check_verdict(nb_hart, C_READY, ext);
+    v_word := ext.word;
+
+    -- RAM : 32, 16 and 8 bits
+    bus_write(4, ram_addr(0), x"76543210", jtag_if);
+    bus_write(4, ram_addr(4), x"FEDCBA98", jtag_if);
+    bus_write(2, ram_addr(2), x"0000A55A", jtag_if);
+    bus_write(1, ram_addr(5), x"000000C3", jtag_if);
+    bus_check(4, ram_addr(0), x"A55A3210", "RAM : 16 bits written in a word"  , jtag_if);
+    bus_check(4, ram_addr(4), x"FEDCC398", "RAM : 8 bits written in a word"   , jtag_if);
+    bus_check(2, ram_addr(6), x"0000FEDC", "RAM : 16 bits read"               , jtag_if);
+    bus_check(1, ram_addr(3), x"000000A5", "RAM : 8 bits read"                , jtag_if);
+
+    -- Block : the address increments, a read of sbdata0 starts the next one
+    dmi_write(DM_SBCS      , sbaccess(4) or C_SBREAD or C_SBAUTO, jtag_if);
+    dmi_write(DM_SBADDRESS0, ram_addr(0), jtag_if);
+    dmi_check(DM_SBDATA0   , x"A55A3210", "RAM : first word of a block" , jtag_if);
+    dmi_check(DM_SBDATA0   , x"FEDCC398", "RAM : second word of a block", jtag_if);
+
+    -- Registers of each hart, as test_debug.c left them
+    for h in 0 to nb_hart-1 loop
+      bus_check(1, hart_addr(h, BEDLAM_HART_SWIRQ)                    , x"00000001", "Software interrupt of hart " & to_string(h), jtag_if);
+      bus_check(1, hart_addr(h, BEDLAM_HART_GIC + to_integer(GIC_IMR)), x"00000080", "Mask of the GIC of hart "   & to_string(h), jtag_if);
+    end loop;
+
+    -- Outside of the cluster, the 32 address bits
+    for step in C_EXT_ADDR'range loop
+      bus_write(1, C_EXT_ADDR(step), word_t(to_unsigned(step, 32)), jtag_if);
+      check_value(ext.step_nb(step), 1, TB_ERROR, "One write at x" & to_hstring(C_EXT_ADDR(step)), C_TB_SCOPE);
+      bus_check(1, C_EXT_ADDR(step), word_t(to_unsigned(16#80# + step, 32)), "Read at x" & to_hstring(C_EXT_ADDR(step)), jtag_if);
+    end loop;
+
+    -- The harts have never stopped
+    for h in 0 to nb_hart-1 loop
+      check_value(ext.word(h) /= v_word(h), TB_ERROR, "Hart " & to_string(h) & " has run during the accesses", C_TB_SCOPE);
+      dmi_write(DM_DMCONTROL, dmcontrol(h, C_NOREQ), jtag_if);
+      dmi_check(DM_DMSTATUS , dmstatus("----", "1100"), "dmstatus : hart " & to_string(h) & " runs", jtag_if);
+    end loop;
+    check_running(nb_hart, C_ALL, "After the accesses", ext);
+    check_verdict(nb_hart, C_READY, ext);
+  end procedure test_debug_bus;
+
+  -----------------------------------------------------------------------------
+  procedure test_debug_bus_reset
+    (signal   jtag_if    : inout t_jtag_if
+    ) is
+  begin
+    jtag_reset("Test-Logic-Reset", jtag_if, C_TB_SCOPE, config => C_JTAG_CONFIG);
+    dmi_write(DM_DMCONTROL , C_NOREQ, jtag_if);
+    bus_write(4, ram_addr(0), x"76543210", jtag_if);
+
+    dmi_write(DM_DMCONTROL , C_NDMRESET, jtag_if);
+    dmi_write(DM_SBCS      , sbaccess(4) or C_SBREAD, jtag_if);
+    dmi_write(DM_SBADDRESS0, ram_addr(0), jtag_if);
+    dmi_check(DM_SBCS      , C_SBCS or sbaccess(4) or C_SBREAD or C_SBBUSY, "sbcs : the access waits for the end of the reset", jtag_if);
+
+    dmi_write(DM_DMCONTROL , C_NOREQ, jtag_if);
+    dmi_check(DM_SBCS      , C_SBCS or sbaccess(4) or C_SBREAD, "sbcs : no error, the access has ended", jtag_if);
+    dmi_check(DM_SBDATA0   , x"76543210", "The RAM has kept its content", jtag_if);
+  end procedure test_debug_bus_reset;
 
 end package body tb_Bedlam_compute_debug_pkg;

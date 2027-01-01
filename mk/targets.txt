@@ -8,11 +8,14 @@ lint_ghdl_synth_compute_4h        : Synthesis check of Bedlam_compute, 4 harts
 lint_ghdl_synth_compute_4h_debug  : Synthesis check of Bedlam_compute, 4 harts and their debug unit
 sim_compute_1h_boot               : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
 sim_compute_2h_boot               : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
+sim_compute_2h_debug_bus          : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses to the bus through JTAG, every target, the harts run
+sim_compute_2h_debug_bus_reset    : Simulation of Bedlam_compute (UVVM) - 2 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
 sim_compute_2h_debug_halt         : Simulation of Bedlam_compute (UVVM) - 2 harts - each hart halted then resumed through JTAG, the others run
 sim_compute_2h_debug_reset        : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
 sim_compute_2h_ext                : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
 sim_compute_2h_gic                : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
 sim_compute_2h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
+sim_compute_2h_openocd_bus        : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
 sim_compute_2h_openocd_ram        : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM written and read from the thread of each hart
 sim_compute_2h_openocd_reset      : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - reset of the cluster, every hart halts on its first instruction
 sim_compute_2h_openocd_step       : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - stepi and finish on hart 0
@@ -20,11 +23,14 @@ sim_compute_2h_ram                : Simulation of Bedlam_compute (UVVM) - 2 hart
 sim_compute_2h_stack              : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
 sim_compute_2h_swirq              : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
 sim_compute_4h_boot               : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
+sim_compute_4h_debug_bus          : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses to the bus through JTAG, every target, the harts run
+sim_compute_4h_debug_bus_reset    : Simulation of Bedlam_compute (UVVM) - 4 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
 sim_compute_4h_debug_halt         : Simulation of Bedlam_compute (UVVM) - 4 harts - each hart halted then resumed through JTAG, the others run
 sim_compute_4h_debug_reset        : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
 sim_compute_4h_ext                : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
 sim_compute_4h_gic                : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
 sim_compute_4h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
+sim_compute_4h_openocd_bus        : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM read and written while the harts run
 sim_compute_4h_openocd_ram        : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart
 sim_compute_4h_openocd_reset      : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - reset of the cluster, every hart halts on its first instruction
 sim_compute_4h_openocd_step       : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - stepi and finish on hart 0
