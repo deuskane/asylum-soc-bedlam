@@ -102,6 +102,16 @@ filesets:
       - ">=asylum:system:mailbox:1.2.0"       # sbi_mailbox_axis
 
   #---------------------------------------
+  sim_common:
+  #---------------------------------------
+    files        :
+      - sim/common/tb_Bedlam_dmi_pkg.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+      - ">=asylum:verification:uvvm:1.1.0"    # jtag_bfm_pkg
+
+  #---------------------------------------
   sim_compute:
   #---------------------------------------
     files        :
@@ -113,7 +123,6 @@ filesets:
     file_type    : vhdlSource-2008
     depend       :
       - bitvis:verification:uvvm
-      - ">=asylum:verification:uvvm:1.1.0"    # jtag_bfm_pkg
 
   #---------------------------------------
   sim_connectivity:
@@ -242,7 +251,7 @@ targets:
   _sim_compute : &sim_compute
     << : *default
     description     : Simulation of Bedlam_compute (UVVM) - base of sim_compute_*, leading _ keeps it out of the CI and of nonreg_sim
-    filesets_append : [sim_compute]
+    filesets_append : [sim_common, sim_compute]
     toplevel        : tb_Bedlam_compute
     parameters      : [TEST=boot, NB_HART=2]
     tools :

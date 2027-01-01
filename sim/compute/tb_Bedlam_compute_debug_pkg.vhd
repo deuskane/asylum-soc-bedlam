@@ -14,6 +14,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-01  1.1      mrosiere DMI accesses moved to tb_Bedlam_dmi_pkg
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -32,6 +33,7 @@ use     asylum.WardRV_debug_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 library work;
+use     work.tb_Bedlam_dmi_pkg.all;
 use     work.tb_Bedlam_compute_pkg.all;
 
 package tb_Bedlam_compute_debug_pkg is
@@ -67,84 +69,7 @@ end package tb_Bedlam_compute_debug_pkg;
 
 package body tb_Bedlam_compute_debug_pkg is
 
-  constant C_IDLE        : natural := 8;     -- TCK cycles of a DMI access, more than dtmcs.idle
   constant C_RUN         : time    := 100 us; -- Every hart reports several counts
-
-  function jtag_config return t_jtag_bfm_config is
-    variable config      : t_jtag_bfm_config := C_JTAG_BFM_CONFIG_DEFAULT;
-  begin
-    config.trst_enable := false;
-    config.idle_cycles := C_IDLE;
-    return config;
-  end function jtag_config;
-
-  constant C_JTAG_CONFIG : t_jtag_bfm_config := jtag_config;
-
-  -- dmcontrol : hart, requests and dmactive
-  constant C_HALTREQ     : word_t := x"80000001";
-  constant C_RESUMEREQ   : word_t := x"40000001";
-  constant C_ACKRESET    : word_t := x"10000001";
-  constant C_NDMRESET    : word_t := x"00000003";
-  constant C_NOREQ       : word_t := x"00000001";
-
-  -- sbcs : sbversion 1, sbasize 32, accesses of 8, 16 and 32 bits
-  constant C_SBCS        : word_t := x"20000407";
-  constant C_SBBUSY      : word_t := x"00200000";
-  constant C_SBREAD      : word_t := x"00100000"; -- sbreadonaddr : a write of the address starts a read
-  constant C_SBAUTO      : word_t := x"00018000"; -- sbautoincrement, sbreadondata
-
-  function dmcontrol(hart : natural; request : word_t) return word_t is
-  begin
-    return request or word_t(shift_left(to_unsigned(hart, 32), 16)); -- hartsello
-  end function dmcontrol;
-
-  -----------------------------------------------------------------------------
-  -- One DMI access. op : 1 read, 2 write. A second scan returns its result
-  -----------------------------------------------------------------------------
-  procedure dmi
-    (constant op         : in    natural
-    ;constant addr       : in    std_logic_vector(DMI_ABITS-1 downto 0)
-    ;constant wdata      : in    word_t
-    ;variable rdata      : out   word_t
-    ;signal   jtag_if    : inout t_jtag_if
-    ) is
-    variable v_dmi       : std_logic_vector(DMI_ABITS+34-1 downto 0);
-  begin
-    jtag_write_ir(JTAG_IR_DMI, "dmi", jtag_if, C_TB_SCOPE, config => C_JTAG_CONFIG);
-    jtag_scan_dr (addr & wdata & std_logic_vector(to_unsigned(op, 2)), v_dmi, "request", jtag_if, C_TB_SCOPE, config => C_JTAG_CONFIG);
-    jtag_scan_dr (addr & wdata & "00"                                , v_dmi, "result" , jtag_if, C_TB_SCOPE, config => C_JTAG_CONFIG);
-    check_value  (v_dmi(1 downto 0), "00", TB_ERROR, "DMI access ended", C_TB_SCOPE);
-    rdata := v_dmi(33 downto 2);
-  end procedure dmi;
-
-  procedure dmi_write
-    (constant addr       : in    std_logic_vector(DMI_ABITS-1 downto 0)
-    ;constant wdata      : in    word_t
-    ;signal   jtag_if    : inout t_jtag_if
-    ) is
-    variable v_rdata     : word_t;
-  begin
-    dmi(2, addr, wdata, v_rdata, jtag_if);
-  end procedure dmi_write;
-
-  procedure dmi_check
-    (constant addr       : in    std_logic_vector(DMI_ABITS-1 downto 0)
-    ;constant expected   : in    word_t -- '-' : not checked
-    ;constant msg        : in    string
-    ;signal   jtag_if    : inout t_jtag_if
-    ) is
-    variable v_rdata     : word_t;
-  begin
-    dmi(1, addr, x"00000000", v_rdata, jtag_if);
-    check_value(v_rdata, expected, MATCH_STD, TB_ERROR, msg, C_TB_SCOPE);
-  end procedure dmi_check;
-
-  -- dmstatus of the selected hart : {all,any}{havereset,resumeack}, then
-  -- {all,any}{running,halted}
-  function dmstatus(reset_resume : std_logic_vector(3 downto 0); run_halt : std_logic_vector(3 downto 0)) return word_t is
-  begin
-    return 12x"---" & reset_resume & "0000" & run_halt & 8x"--";
-  end function dmstatus;
 
   -----------------------------------------------------------------------------
   -- Harts that run : their count changes during C_RUN
@@ -236,46 +161,11 @@ package body tb_Bedlam_compute_debug_pkg is
     end loop;
   end procedure test_debug_reset;
 
-  -----------------------------------------------------------------------------
-  -- Access of the debugger to the bus. size : 1, 2 or 4 bytes
-  -----------------------------------------------------------------------------
-  function sbaccess(size : positive) return word_t is
-  begin
-    return word_t(shift_left(to_unsigned(size/2, 32), 17)); -- 0, 1, 2
-  end function sbaccess;
-
   -- Register of the mailbox of a face : 0 fifo, 1 status
   function link_addr(face : natural; offset : natural) return bedlam_addr_t is
   begin
     return bedlam_addr_t(to_unsigned(BEDLAM_LINK_OFFSET + face * 2**BEDLAM_LINK_ADDR_WIDTH + offset, BEDLAM_ADDR_WIDTH));
   end function link_addr;
-
-  procedure bus_write
-    (constant size       : in    positive
-    ;constant addr       : in    bedlam_addr_t
-    ;constant data       : in    word_t
-    ;signal   jtag_if    : inout t_jtag_if
-    ) is
-  begin
-    dmi_write(DM_SBCS      , sbaccess(size), jtag_if);
-    dmi_write(DM_SBADDRESS0, addr          , jtag_if);
-    dmi_write(DM_SBDATA0   , data          , jtag_if);
-    dmi_check(DM_SBCS      , C_SBCS or sbaccess(size), "sbcs : no error, write at x" & to_hstring(addr) & " ended", jtag_if);
-  end procedure bus_write;
-
-  procedure bus_check
-    (constant size       : in    positive
-    ;constant addr       : in    bedlam_addr_t
-    ;constant expected   : in    word_t
-    ;constant msg        : in    string
-    ;signal   jtag_if    : inout t_jtag_if
-    ) is
-  begin
-    dmi_write(DM_SBCS      , sbaccess(size) or C_SBREAD, jtag_if);
-    dmi_write(DM_SBADDRESS0, addr                      , jtag_if);
-    dmi_check(DM_SBCS      , C_SBCS or sbaccess(size) or C_SBREAD, "sbcs : no error, read at x" & to_hstring(addr) & " ended", jtag_if);
-    dmi_check(DM_SBDATA0   , expected, msg, jtag_if);
-  end procedure bus_check;
 
   -- Part of the RAM that test_debug.c does not use : after .bss, before the stacks
   function ram_addr(offset : natural) return bedlam_addr_t is
