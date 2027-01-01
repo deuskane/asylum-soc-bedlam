@@ -75,10 +75,10 @@ TARGETS_SYN         := $(shell grep -e ^syn_  $(FILE_TARGETS) | grep -E -e '$(TA
 # Non regression
 NONREG_TYPES        := sim emu lint syn
 NONREG_STEPS        := setup build run
-NONREG_RULES        := $(foreach type,$(NONREG_TYPES),nonreg_$(type))
+NONREG_RULES        := $(foreach type,$(NONREG_TYPES),nonreg_$(type)) 
 NONREG_RULES        += $(foreach type,$(NONREG_TYPES),$(foreach step,$(NONREG_STEPS),nonreg_$(type)_$(step)))
 
-NONREG              ?= lint
+NONREG              ?= sim
 STEP                ?= $(NONREG_STEPS)
 
 #=============================================================================
@@ -129,7 +129,6 @@ help : $(FILE_TARGETS)
 	@echo "update               : Update the FuseSoC core libraries"
 	@echo "ci_generate          : Regenerate the GitHub Actions job block between markers"
 	@echo "clean                : Delete build directory"
-	@echo "purge                : clean and delete fusesoc cache"
 	@echo "nonreg               : Run all targets for type set in NONREG"
 	@echo "                       Aka nonreg_$(NONREG)"
 	@echo "nonreg_<type>        : Run all steps for all <type> targets"
@@ -310,10 +309,3 @@ clean :
 	rm -fr $(PATH_LOG)
 
 .PHONY : clean
-
-#--------------------------------------------------------
-purge : clean
-#--------------------------------------------------------
-	rm -fr $(FUSESOC_CACHE)/*
-
-.PHONY : purge
