@@ -47,7 +47,7 @@ architecture sim of tb_Bedlam_mesh is
 
   constant C_RUNNING     : std_logic_vector(8-1 downto 0) := x"00";
   constant C_PASS        : std_logic_vector(8-1 downto 0) := x"01";
-  constant C_VERDICT     : bedlam_addr_t := x"FF000000"; -- test_verdict of hart 0
+  constant C_VERDICT     : bedlam_addr_t := x"FF800000"; -- test_verdict of hart 0
 
   -- Index : side of the cluster, BEDLAM_NORTH...
   type     faces_t    is array (0 to BEDLAM_NB_FACE-1) of natural;

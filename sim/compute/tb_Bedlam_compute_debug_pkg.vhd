@@ -247,7 +247,7 @@ package body tb_Bedlam_compute_debug_pkg is
   -- Register of the mailbox of a face : 0 fifo, 1 status
   function link_addr(face : natural; offset : natural) return bedlam_addr_t is
   begin
-    return bedlam_addr_t(unsigned(BEDLAM_LOCAL_BA) + BEDLAM_LINK_OFFSET + face * 2**BEDLAM_LINK_ADDR_WIDTH + offset);
+    return bedlam_addr_t(to_unsigned(BEDLAM_LINK_OFFSET + face * 2**BEDLAM_LINK_ADDR_WIDTH + offset, BEDLAM_ADDR_WIDTH));
   end function link_addr;
 
   procedure bus_write
@@ -280,12 +280,12 @@ package body tb_Bedlam_compute_debug_pkg is
   -- Part of the RAM that test_debug.c does not use : after .bss, before the stacks
   function ram_addr(offset : natural) return bedlam_addr_t is
   begin
-    return bedlam_addr_t(unsigned(BEDLAM_LOCAL_BA) + BEDLAM_RAM_OFFSET + 16#100# + offset);
+    return bedlam_addr_t(to_unsigned(BEDLAM_RAM_OFFSET + 16#100# + offset, BEDLAM_ADDR_WIDTH));
   end function ram_addr;
 
   function hart_addr(hart : natural; offset : natural) return bedlam_addr_t is
   begin
-    return bedlam_addr_t(unsigned(BEDLAM_LOCAL_BA) + BEDLAM_HART_OFFSET + hart * 2**BEDLAM_HART_ADDR_WIDTH + offset);
+    return bedlam_addr_t(to_unsigned(BEDLAM_HART_OFFSET + hart * 2**BEDLAM_HART_ADDR_WIDTH + offset, BEDLAM_ADDR_WIDTH));
   end function hart_addr;
 
   -----------------------------------------------------------------------------
@@ -318,8 +318,8 @@ package body tb_Bedlam_compute_debug_pkg is
     dmi_check(DM_SBDATA0   , x"A55A3210", "RAM : first word of a block" , jtag_if);
     dmi_check(DM_SBDATA0   , x"FEDCC398", "RAM : second word of a block", jtag_if);
 
-    -- RAM, address with the place of the cluster on the grid
-    bus_check(4, C_CLUSTER_BA or (ram_addr(0) and not BEDLAM_LOCAL_BA), x"A55A3210", "RAM : address on the grid", jtag_if);
+    -- RAM, global address
+    bus_check(4, C_CLUSTER_BA or ram_addr(0), x"A55A3210", "RAM : global address", jtag_if);
 
     -- Registers of each hart, as test_debug.c left them
     for h in 0 to nb_hart-1 loop

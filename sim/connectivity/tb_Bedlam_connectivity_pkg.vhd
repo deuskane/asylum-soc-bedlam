@@ -112,9 +112,9 @@ package tb_Bedlam_connectivity_pkg is
     ,(BEDLAM_CRC_OFFSET + to_integer(CRC_CRC1),                    x"93", x"00")
     );
 
-  -- Only the offset is decoded : X and Y are 15 for the registers, 0 for the
-  -- addresses without peripheral
-  constant C_CLUSTER_BA  : bedlam_addr_t := x"FF000000";
+  -- Only the offset is decoded : the other bits are 1 for the registers, 0 for
+  -- the addresses without peripheral
+  constant C_CLUSTER_BA  : bedlam_addr_t := x"FF800000";
 
   -- Addresses without peripheral. The last ones are registers if the high bits
   -- of the address are not decoded

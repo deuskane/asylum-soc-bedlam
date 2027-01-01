@@ -23,29 +23,28 @@
 //--------------------------------------
 //   31:28 X of the cluster
 //   27:24 Y of the cluster
-//   23    1 : local, the cluster of the hart, whatever X and Y
+//   23    1 : global, the cluster at X, Y
+//         0 : local, the cluster of the hart. X and Y are ignored, write 0
 //   22:0  offset in the cluster
 // The addresses below are local. In another cluster : CLUSTER_ADDR (cluster.h)
-#define LOCAL_BASE          0x00800000
-#define OFFSET_MSK          0x007FFFFF
 
 //--------------------------------------
 // Compute cluster
 //--------------------------------------
 // Block of hart h : HART_BASE + h * HART_SIZE
-#define HART_BASE           (LOCAL_BASE+0x200000)
+#define HART_BASE           0x00200000
 #define HART_SIZE           0x10
 #define HART_GIC            0x0         // Interrupt controller
 #define HART_SWIRQ          0x4         // Software interrupt
 
 // Mailbox of face f : LINK_BASE + f * LINK_SIZE (link.h)
-#define LINK_BASE           (LOCAL_BASE+0x210000)
+#define LINK_BASE           0x00210000
 #define LINK_SIZE           0x10
 
 // Place of the cluster on the grid (cluster.h)
-#define CLUSTER_ID_BASE     (LOCAL_BASE+0x220000)
+#define CLUSTER_ID_BASE     0x00220000
 
-// RAM shared by the harts : LOCAL_BASE+0x400000, placed by link.ld
+// RAM shared by the harts : 0x00400000, placed by link.ld
 
 //--------------------------------------
 // Connectivity cluster : offset of each peripheral, after CLUSTER_BASE(x,y)

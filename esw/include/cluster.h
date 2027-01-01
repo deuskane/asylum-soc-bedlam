@@ -26,11 +26,11 @@
 #define cluster_x()                    PORT_RD(CLUSTER_ID_BASE,CLUSTER_ID_X)
 #define cluster_y()                    PORT_RD(CLUSTER_ID_BASE,CLUSTER_ID_Y)
 
-// Base address of the cluster at _X_, _Y_
-#define CLUSTER_BASE(_X_,_Y_)          (((uint32_t)(_X_)<<28)+((uint32_t)(_Y_)<<24))
+// Global address of the cluster at _X_, _Y_
+#define CLUSTER_BASE(_X_,_Y_)          (((uint32_t)(_X_)<<28)+((uint32_t)(_Y_)<<24)+0x00800000)
 
-// Address, in the cluster at _X_, _Y_, of what is here at the address _ADDR_ : a
-// register, or a variable if both clusters run the same program
-#define CLUSTER_ADDR(_X_,_Y_,_ADDR_)   (CLUSTER_BASE(_X_,_Y_)+((uint32_t)(_ADDR_)&OFFSET_MSK))
+// Address, in the cluster at _X_, _Y_, of what is here at the local address
+// _ADDR_ : a register, or a variable if both clusters run the same program
+#define CLUSTER_ADDR(_X_,_Y_,_ADDR_)   (CLUSTER_BASE(_X_,_Y_)+(uint32_t)(_ADDR_))
 
 #endif

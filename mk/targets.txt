@@ -20,7 +20,7 @@ sim_compute_2h_gic                : Simulation of Bedlam_compute (UVVM) - 2 hart
 sim_compute_2h_in                 : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
 sim_compute_2h_in_wait            : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
 sim_compute_2h_link               : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
-sim_compute_2h_local              : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local address and on the grid
+sim_compute_2h_local              : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local and global addresses
 sim_compute_2h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
 sim_compute_2h_openocd_bus        : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
 sim_compute_2h_openocd_ram        : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM written and read from the thread of each hart
@@ -39,7 +39,7 @@ sim_compute_4h_gic                : Simulation of Bedlam_compute (UVVM) - 4 hart
 sim_compute_4h_in                 : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
 sim_compute_4h_in_wait            : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters while every hart waits for them
 sim_compute_4h_link               : Simulation of Bedlam_compute (UVVM) - 4 harts - mailbox of each face, interrupt of the links
-sim_compute_4h_local              : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local address and on the grid
+sim_compute_4h_local              : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local and global addresses
 sim_compute_4h_openocd_breakpoint : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
 sim_compute_4h_openocd_bus        : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM read and written while the harts run
 sim_compute_4h_openocd_ram        : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart

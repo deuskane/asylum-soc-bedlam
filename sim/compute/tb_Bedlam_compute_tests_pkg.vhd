@@ -88,7 +88,7 @@ package body tb_Bedlam_compute_tests_pkg is
   begin
     check_verdict(nb_hart, C_PASS, ext);
     for h in 0 to nb_hart-1 loop
-      offset := unsigned(ext.word(h)) - unsigned(BEDLAM_LOCAL_BA) - BEDLAM_RAM_OFFSET;
+      offset := unsigned(ext.word(h)) - BEDLAM_RAM_OFFSET;
       check_value(offset >= ram_depth - (h+1)*C_STACK_SIZE and
                   offset <  ram_depth -  h   *C_STACK_SIZE, TB_ERROR, "Stack of hart " & to_string(h) & " at x" & to_hstring(ext.word(h)), C_TB_SCOPE);
     end loop;

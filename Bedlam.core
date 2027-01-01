@@ -29,7 +29,7 @@ CAPI=2:
 #                               Bedlam_connectivity. its_i of Bedlam_compute : 6
 #                               lines (was 7), the line 6 of the GIC is the links
 # 2027-01-01  0.5.0    mrosiere Address : X and Y of the cluster (4 bits each), a bit for
-#                               the local addresses, 23-bit offset. New address map.
+#                               the global addresses, 23-bit offset. New address map.
 #                               Bedlam_compute : CLUSTER_X, CLUSTER_Y (was
 #                               CLUSTER_ID), two registers give them to the harts.
 #                               Input for the accesses of the other clusters
@@ -294,7 +294,7 @@ targets:
   sim_compute_2h_local :
   #---------------------------------------
     << : *sim_compute
-    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local address and on the grid
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local and global addresses
     generate        : [gen_csr, gen_esw : {file : esw/test/test_local.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=local, NB_HART=2]
 
@@ -374,7 +374,7 @@ targets:
   sim_compute_4h_local :
   #---------------------------------------
     << : *sim_compute
-    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local address and on the grid
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local and global addresses
     generate        : [gen_csr, gen_esw : {file : esw/test/test_local.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=local, NB_HART=4]
 

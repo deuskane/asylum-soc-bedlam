@@ -35,7 +35,7 @@ NB_HART       = int(os.environ["NB_HART"])
 MHARTID       = 0x5A00                             # X = 5, Y = 10 (tb_Bedlam_openocd), + hart
 HALTSUM0      = 0x40                               # DMI address
 ALL_HALTED    = 2**NB_HART - 1
-RAM_FREE      = 0x00C00100                         # Between .bss and the stacks
+RAM_FREE      = 0x00400100                         # Between .bss and the stacks
 
 #--------------------------------------------
 #--------------------------------------------

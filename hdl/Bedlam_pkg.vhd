@@ -37,14 +37,14 @@ package Bedlam_pkg is
   -- The clusters are on a grid of 16 x 16. An address is :
   --   31:28 X of the cluster
   --   27:24 Y of the cluster
-  --   23    1 : local, the cluster of the hart, whatever X and Y
+  --   23    1 : global, the cluster at X, Y
+  --         0 : local, the cluster of the hart. X and Y are ignored, write 0
   --   22:0  offset in the cluster
   -- The same program runs on every cluster : its variables, its stack and the
   -- registers that give X and Y (csr/cluster_id.hjson) have local addresses
   -----------------------------------------------------------------------------
   constant BEDLAM_XY_WIDTH             : positive      := 4;
-  constant BEDLAM_LOCAL                : natural       := 23; -- Index of the bit
-  constant BEDLAM_LOCAL_BA             : bedlam_addr_t := (BEDLAM_LOCAL => '1', others => '0');
+  constant BEDLAM_GLOBAL               : natural       := 23; -- Index of the bit
   constant BEDLAM_OFFSET_WIDTH         : positive      := 23;
 
   -----------------------------------------------------------------------------

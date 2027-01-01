@@ -229,23 +229,25 @@ Not measured yet.
 |------|-------|
 | 31:28 | X of the cluster |
 | 27:24 | Y of the cluster |
-| 23 | 1: local address, the cluster of the hart, whatever X and Y |
+| 23 | 1: global address, the cluster at X, Y<br>0: local address, the cluster of the hart. X and Y are ignored, write 0 |
 | 22:0 | Offset in the cluster |
 
 North is Y + 1, south Y - 1, east X + 1 and west X - 1.
 
-The same program runs on every cluster, at any place: its variables, its stack and the registers of its cluster have local addresses. It reads X and Y in two registers, then computes the addresses in the other clusters. In the cluster (1, 2), the harts see their RAM at `0x00C0_0000`, and every cluster sees it at `0x1240_0000`.
+The same program runs on every cluster, at any place: its variables, its stack and the registers of its cluster have local addresses. It reads X and Y in two registers, then computes the addresses in the other clusters. In the cluster (1, 2), the harts see their RAM at `0x0040_0000`, and every cluster sees it at `0x12C0_0000`.
 
 ### Compute cluster
 
-| Offset | Local address | Size | Target |
-|--------|---------------|------|--------|
-| `0x20_0000` + h * `0x10` | `0x00A0_0000` + h * `0x10` | 2 B | [GIC](https://github.com/deuskane/asylum-system-gic) of hart h |
-| `0x20_0004` + h * `0x10` | `0x00A0_0004` + h * `0x10` | 4 B | Software interrupt of hart h: a [GPIO](https://github.com/deuskane/asylum-component-gpio) of 1 bit |
-| `0x21_0000` + f * `0x10` | `0x00A1_0000` + f * `0x10` | 2 B | [Mailbox](https://github.com/deuskane/asylum-system-mailbox) of face f: 0 north, 1 south, 2 west, 3 east |
-| `0x22_0000` | `0x00A2_0000` | 2 B | X, then Y of the cluster |
-| `0x40_0000` | `0x00C0_0000` | 1 KB | RAM |
-| Others | | | Nothing: a read gives 0, a write is ignored |
+| Offset | Size | Target |
+|--------|------|--------|
+| `0x20_0000` + h * `0x10` | 2 B | [GIC](https://github.com/deuskane/asylum-system-gic) of hart h |
+| `0x20_0004` + h * `0x10` | 4 B | Software interrupt of hart h: a [GPIO](https://github.com/deuskane/asylum-component-gpio) of 1 bit |
+| `0x21_0000` + f * `0x10` | 2 B | [Mailbox](https://github.com/deuskane/asylum-system-mailbox) of face f: 0 north, 1 south, 2 west, 3 east |
+| `0x22_0000` | 2 B | X, then Y of the cluster |
+| `0x40_0000` | 1 KB | RAM |
+| Others | | Nothing: a read gives 0, a write is ignored |
+
+The local address of a target is its offset. Its global address is `0xXY80_0000` + offset.
 
 The ROM is not on the bus: a hart only reads its instructions in it, from the address 0.
 
@@ -260,7 +262,7 @@ These accesses do not use the local bus of the cluster that they leave. Otherwis
 
 ### Peripherals and interrupts
 
-The peripherals are the other Asylum IPs, without any change: the cluster only adds an interconnect, which gives to each one its addresses. A peripheral is at the X and Y of the cluster, then this offset: in the cluster (1, 0), the UART is at `0x1000_0010`.
+The peripherals are the other Asylum IPs, without any change: the cluster only adds an interconnect, which gives to each one its addresses. A peripheral is at the X and Y of the cluster, then this offset: in the cluster (1, 0), the UART is at `0x1080_0010`.
 
 | Offset | Peripheral | Line of `its_o` |
 |---------|------------|-----------------|
@@ -317,7 +319,7 @@ These two registers are generated from [hdl/csr/cluster_id.hjson](hdl/csr/cluste
 2. Add a target to [Bedlam.core](Bedlam.core), with the file and `-DNB_HART=<n>` given to `gen_esw`.
 3. Share data with global variables. Another hart sees them only if they are `volatile`.
 4. To wait for another hart, use a flag of 8 bits that only one hart writes, as `test_barrier` in [esw/include/test.h](esw/include/test.h).
-5. To access another cluster, use [esw/include/cluster.h](esw/include/cluster.h): `cluster_x()` and `cluster_y()` give the place of this cluster, `CLUSTER_BASE(x,y)` the first address of another one, and `CLUSTER_ADDR(x,y,&v)` the address of the variable `v` in it.
+5. To access another cluster, use [esw/include/cluster.h](esw/include/cluster.h): `cluster_x()` and `cluster_y()` give the place of this cluster, `CLUSTER_BASE(x,y)` the global address of another one, and `CLUSTER_ADDR(x,y,&v)` the address of the variable `v` in it.
 6. To talk to a neighbor cluster, use `link_send` and `link_receive` of [esw/include/link.h](esw/include/link.h). They never wait: they return 0 when there is no room, or no byte.
 
 > [!IMPORTANT]
@@ -387,8 +389,8 @@ To read and write the memory without a halt, use the commands of OpenOCD (GDB it
 ```
 (gdb) print &count
 (gdb) monitor resume
-(gdb) monitor mdw 0x00C00000
-(gdb) monitor mww 0x00C00100 0x12345678
+(gdb) monitor mdw 0x00400000
+(gdb) monitor mww 0x00400100 0x12345678
 (gdb) monitor halt
 ```
 
@@ -407,7 +409,7 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `stack` | One stack per hart, each in its own part of the RAM |
 | `ram` | Data written by a hart and read by another one, accesses of 8, 16 and 32 bits |
 | `ext` | Accesses to other clusters: the 32 address bits, nothing written in this one |
-| `local` | X and Y of the cluster, its targets with a local address and with X and Y, offsets without target |
+| `local` | X and Y of the cluster, its targets at their local and global addresses, offsets without target |
 | `in` | Accesses from another cluster: X and Y, RAM, mailboxes, software interrupt of each hart |
 | `in_wait` | Accesses from another cluster while every hart waits for its answer |
 | `gic` | A line interrupts only the harts that unmask it |

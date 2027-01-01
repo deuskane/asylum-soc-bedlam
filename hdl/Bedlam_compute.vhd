@@ -292,7 +292,7 @@ begin  -- architecture rtl
   gen_master : for m in 0 to NB_MASTER-1 generate
     signal is_local              : std_logic;
   begin
-    is_local            <= '1' when master_inis(m).addr(BEDLAM_LOCAL) = '1' or
+    is_local            <= '1' when master_inis(m).addr(BEDLAM_GLOBAL) = '0' or
                                     master_inis(m).addr(BEDLAM_ADDR_WIDTH-1 downto BEDLAM_ADDR_WIDTH-CLUSTER_XY'length) = CLUSTER_XY else
                            '0';
 
