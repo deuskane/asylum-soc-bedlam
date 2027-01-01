@@ -22,10 +22,12 @@ CAPI=2:
 #                               (DEBUG_ENABLE), one TAP for all the harts, direct
 #                               access to the bus ;
 #                               OpenOCD + GDB co-simulation
+# 2027-01-01  0.3.0    mrosiere Connectivity cluster (Bedlam_connectivity) : GPIO,
+#                               UART, SPI, I2C, timer, PWM, CRC and spinlock
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.2.0
-description : SoC made of clusters of WardRV harts
+name        : asylum:soc:Bedlam:0.3.0
+description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
 generate:
@@ -57,6 +59,7 @@ filesets:
     files        :
       - hdl/Bedlam_pkg.vhd
       - hdl/Bedlam_compute.vhd
+      - hdl/Bedlam_connectivity.vhd
     file_type    : vhdlSource-2008
     logical_name : asylum
     depend       :
@@ -66,8 +69,15 @@ filesets:
       - ">=asylum:processor:WardRV:1.8.16"    # NB_HART of WardRV_debug
       - ">=asylum:debug:jtag:1.4.0"           # JTAG_INI_NULL
       - ">=asylum:system:GIC:3.0.0"
-      - ">=asylum:component:GPIO:2.0.0"
+      - ">=asylum:component:GPIO:2.2.0"
       - ">=asylum:component:ram:1.4.0"        # SIM_RANDOM_INIT
+      - ">=asylum:communication:uart:4.0.0"
+      - ">=asylum:communication:SPI:4.0.0"    # Interrupt, 4 chip selects
+      - ">=asylum:communication:I2C:2.0.0"
+      - ">=asylum:component:timer:4.1.0"
+      - ">=asylum:component:PWM:1.0.0"
+      - ">=asylum:component:crc:1.2.0"
+      - ">=asylum:system:spinlock:1.0.2"
 
   #---------------------------------------
   sim_compute:
@@ -81,6 +91,17 @@ filesets:
     depend       :
       - bitvis:verification:uvvm
       - ">=asylum:verification:uvvm:1.1.0"    # jtag_bfm_pkg
+
+  #---------------------------------------
+  sim_connectivity:
+  #---------------------------------------
+    files        :
+      - sim/connectivity/tb_Bedlam_connectivity_pkg.vhd
+      - sim/connectivity/tb_Bedlam_connectivity_tests_pkg.vhd
+      - sim/connectivity/tb_Bedlam_connectivity.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
 
   #---------------------------------------
   # openocd/gdb_lib.py comes from asylum:processor:WardRV
@@ -164,6 +185,21 @@ targets:
     << : *lint_ghdl_synth
     description     : Synthesis check of Bedlam_compute, 4 harts and their debug unit
     parameters      : [NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  lint_ghdl_connectivity :
+  #---------------------------------------
+    << : *lint_ghdl
+    description     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_connectivity)
+    toplevel        : asylum.Bedlam_connectivity
+
+  #---------------------------------------
+  lint_ghdl_synth_connectivity :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_connectivity
+    toplevel        : asylum.Bedlam_connectivity
+    parameters      : []
 
   #---------------------------------------
   # tb_Bedlam_compute : one target per scenario (TEST) and number of harts.
@@ -451,6 +487,91 @@ targets:
     generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=bus, NB_HART=4]
 
+  #---------------------------------------
+  # tb_Bedlam_connectivity : one target per scenario (TEST). No program runs,
+  # gen_esw is only for the compute cluster, in the same fileset
+  #---------------------------------------
+  _sim_connectivity : &sim_connectivity
+    << : *default
+    description     : Simulation of Bedlam_connectivity (UVVM) - base of sim_connectivity_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_connectivity]
+    toplevel        : tb_Bedlam_connectivity
+    parameters      : [TEST=map]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_connectivity_map :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, addresses without peripheral
+    parameters      : [TEST=map]
+
+  #---------------------------------------
+  sim_connectivity_reset :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - reset values of the registers of each peripheral and of the pins
+    parameters      : [TEST=reset]
+
+  #---------------------------------------
+  sim_connectivity_gpio :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
+    parameters      : [TEST=gpio]
+
+  #---------------------------------------
+  sim_connectivity_uart :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - bytes through a cable, baud rate, CTS# and RTS#, interrupt
+    parameters      : [TEST=uart]
+
+  #---------------------------------------
+  sim_connectivity_spi :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - a byte exchanged with each of the 4 slaves, interrupt
+    parameters      : [TEST=spi]
+
+  #---------------------------------------
+  sim_connectivity_i2c :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz
+    parameters      : [TEST=i2c]
+
+  #---------------------------------------
+  sim_connectivity_timer :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - period between two interrupts
+    parameters      : [TEST=timer]
+
+  #---------------------------------------
+  sim_connectivity_pwm :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - period and high time of the pin
+    parameters      : [TEST=pwm]
+
+  #---------------------------------------
+  sim_connectivity_crc :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - CRC-16 of Modbus
+    parameters      : [TEST=crc]
+
+  #---------------------------------------
+  sim_connectivity_spinlock :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
+    parameters      : [TEST=spinlock]
+
 #=========================================
 scripts:
 #=========================================
@@ -490,7 +611,7 @@ parameters :
     paramtype   : generic
 
   TEST :
-    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd and sim/openocd/bedlam.py)
+    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd, sim/connectivity/tb_Bedlam_connectivity_tests_pkg.vhd and sim/openocd/bedlam.py)
     datatype    : str
     default     : boot
     paramtype   : generic

@@ -13,6 +13,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-01  1.1      mrosiere Connectivity cluster
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -50,6 +51,30 @@ package Bedlam_pkg is
   constant BEDLAM_COMPUTE_NB_ITS       : positive := 7; -- Lines 6:0 : inputs of the cluster, the same for every hart
   constant BEDLAM_GIC_SWIRQ            : natural  := 7; -- Line  7   : software interrupt of the hart
 
+  -----------------------------------------------------------------------------
+  -- Address map of a connectivity cluster : base address seen by the other
+  -- clusters, and offset of each peripheral in the cluster
+  -----------------------------------------------------------------------------
+  constant BEDLAM_CONNECTIVITY_BA      : bedlam_addr_t := x"10000000";
+
+  constant BEDLAM_GPIO_OFFSET          : natural       := 16#00#; -- + 4 * bank
+  constant BEDLAM_UART_OFFSET          : natural       := 16#10#;
+  constant BEDLAM_SPI_OFFSET           : natural       := 16#20#;
+  constant BEDLAM_I2C_OFFSET           : natural       := 16#30#;
+  constant BEDLAM_TIMER_OFFSET         : natural       := 16#40#;
+  constant BEDLAM_PWM_OFFSET           : natural       := 16#50#;
+  constant BEDLAM_CRC_OFFSET           : natural       := 16#60#;
+  constant BEDLAM_SPINLOCK_OFFSET      : natural       := 16#70#;
+
+  -----------------------------------------------------------------------------
+  -- Interrupt lines of a connectivity cluster (its_o)
+  -----------------------------------------------------------------------------
+  constant BEDLAM_CONNECTIVITY_NB_ITS  : positive := 4;
+  constant BEDLAM_IT_GPIO              : natural  := 0;
+  constant BEDLAM_IT_UART              : natural  := 1;
+  constant BEDLAM_IT_SPI               : natural  := 2;
+  constant BEDLAM_IT_TIMER             : natural  := 3;
+
 -- [COMPONENT_INSERT][BEGIN]
 component Bedlam_compute is
   generic
@@ -77,6 +102,58 @@ component Bedlam_compute is
     ;jtag_tgt_o       : out jtag_tgt_t
     );
 end component Bedlam_compute;
+
+component Bedlam_connectivity is
+  generic
+    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_i in Hz : reset value of the UART and I2C prescalers
+    ;BAUD_RATE        : positive               := 115_200    -- Reset value of the UART baud rate
+    ;NB_GPIO          : positive range 1 to 4  := 3          -- Number of GPIO banks, 8 lines each
+    ;FIFO_DEPTH       : positive               := 4          -- Depth of each FIFO of the UART, the SPI and the I2C, a power of 2
+    );
+  port
+    (clk_i            : in  std_logic
+    ;arst_b_i         : in  std_logic -- asynchronous reset
+
+    -- From the compute clusters : the address is an offset in the cluster
+    ;sbi_ini_i        : in  sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
+                                      wdata(SBI_DATA_WIDTH   -1 downto 0))
+    ;sbi_tgt_o        : out sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
+
+    -- Interrupts to the compute clusters (BEDLAM_IT_*), synchronous to clk_i
+    ;its_o            : out std_logic_vector(BEDLAM_CONNECTIVITY_NB_ITS-1 downto 0)
+
+    -- GPIO : bank b is 8*b+7 downto 8*b, inputs after reset
+    ;gpio_i           : in  std_logic_vector(8*NB_GPIO-1 downto 0)
+    ;gpio_o           : out std_logic_vector(8*NB_GPIO-1 downto 0)
+    ;gpio_oe_o        : out std_logic_vector(8*NB_GPIO-1 downto 0)
+
+    -- UART
+    ;uart_tx_o        : out std_logic
+    ;uart_rx_i        : in  std_logic
+    ;uart_cts_b_i     : in  std_logic -- Clear   To Send (active low)
+    ;uart_rts_b_o     : out std_logic -- Request To Send (active low)
+
+    -- SPI master, 4 slaves. io : 0 MOSI, 1 MISO, 2 WP#, 3 HOLD#, or 8 data lines
+    ;spi_sclk_o       : out std_logic
+    ;spi_sclk_oe_o    : out std_logic
+    ;spi_cs_b_o       : out std_logic_vector(4-1 downto 0)
+    ;spi_cs_b_oe_o    : out std_logic_vector(4-1 downto 0)
+    ;spi_io_i         : in  std_logic_vector(8-1 downto 0)
+    ;spi_io_o         : out std_logic_vector(8-1 downto 0)
+    ;spi_io_oe_o      : out std_logic_vector(8-1 downto 0)
+
+    -- I2C master and slave, open drain : oe = 1 pulls the line low
+    ;i2c_scl_i        : in  std_logic
+    ;i2c_scl_o        : out std_logic
+    ;i2c_scl_oe_o     : out std_logic
+    ;i2c_sda_i        : in  std_logic
+    ;i2c_sda_o        : out std_logic
+    ;i2c_sda_oe_o     : out std_logic
+
+    -- PWM
+    ;pwm_o            : out std_logic
+    );
+end component Bedlam_connectivity;
 
 -- [COMPONENT_INSERT][END]
 

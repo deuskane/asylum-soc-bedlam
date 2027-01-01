@@ -1,11 +1,14 @@
 _sim_compute                      : Simulation of Bedlam_compute (UVVM) - base of sim_compute_*, leading _ keeps it out of the CI and of nonreg_sim
 _sim_compute_openocd              : OpenOCD + GDB co-simulation of Bedlam_compute - base of sim_compute_*_openocd_*, leading _ keeps it out of the CI and of nonreg_sim
+_sim_connectivity                 : Simulation of Bedlam_connectivity (UVVM) - base of sim_connectivity_*, leading _ keeps it out of the CI and of nonreg_sim
 default                           : Default Target
 lint_ghdl                         : Lint with GHDL (-Wall analysis and elaboration of Bedlam_compute)
+lint_ghdl_connectivity            : Lint with GHDL (-Wall analysis and elaboration of Bedlam_connectivity)
 lint_ghdl_synth_compute_1h        : Synthesis check of Bedlam_compute, 1 hart
 lint_ghdl_synth_compute_2h        : Synthesis check of Bedlam_compute, 2 harts
 lint_ghdl_synth_compute_4h        : Synthesis check of Bedlam_compute, 4 harts
 lint_ghdl_synth_compute_4h_debug  : Synthesis check of Bedlam_compute, 4 harts and their debug unit
+lint_ghdl_synth_connectivity      : Synthesis check of Bedlam_connectivity
 sim_compute_1h_boot               : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
 sim_compute_2h_boot               : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
 sim_compute_2h_debug_bus          : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses to the bus through JTAG, every target, the harts run
@@ -37,4 +40,14 @@ sim_compute_4h_openocd_step       : OpenOCD + GDB co-simulation of Bedlam_comput
 sim_compute_4h_ram                : Simulation of Bedlam_compute (UVVM) - 4 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
 sim_compute_4h_stack              : Simulation of Bedlam_compute (UVVM) - 4 harts - one stack per hart
 sim_compute_4h_swirq              : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
+sim_connectivity_crc              : Simulation of Bedlam_connectivity (UVVM) - CRC-16 of Modbus
+sim_connectivity_gpio             : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
+sim_connectivity_i2c              : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz
+sim_connectivity_map              : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, addresses without peripheral
+sim_connectivity_pwm              : Simulation of Bedlam_connectivity (UVVM) - period and high time of the pin
+sim_connectivity_reset            : Simulation of Bedlam_connectivity (UVVM) - reset values of the registers of each peripheral and of the pins
+sim_connectivity_spi              : Simulation of Bedlam_connectivity (UVVM) - a byte exchanged with each of the 4 slaves, interrupt
+sim_connectivity_spinlock         : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
+sim_connectivity_timer            : Simulation of Bedlam_connectivity (UVVM) - period between two interrupts
+sim_connectivity_uart             : Simulation of Bedlam_connectivity (UVVM) - bytes through a cable, baud rate, CTS# and RTS#, interrupt
 
