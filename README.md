@@ -13,7 +13,7 @@
 Part of the [Asylum project](https://github.com/deuskane/asylum-project), a collection of small IP cores, written to be read and learned from.
 
 > [!NOTE]
-> Work in progress: the two clusters exist, each one is tested alone. There is no top level yet.
+> Work in progress: the clusters exist and talk to each other through their links. There is no top level yet: no hart has used a peripheral.
 
 ## Table of Contents
 
@@ -33,7 +33,7 @@ Part of the [Asylum project](https://github.com/deuskane/asylum-project), a coll
 
 ## Overview
 
-Bedlam is built from two kinds of clusters. A **compute cluster** has several [WardRV](https://github.com/deuskane/asylum-processor-WardRV) harts, their interrupt controllers and a RAM that they share. A **connectivity cluster** has the peripherals: UART, SPI, I2C, timer... Each cluster has its own interconnect, and a compute cluster reaches the others through one bus with 32-bit addresses. For a smaller SoC, complete and on a board, see [PicoSoC](https://github.com/deuskane/asylum-soc-picosoc).
+Bedlam is built from two kinds of clusters. A **compute cluster** has several [WardRV](https://github.com/deuskane/asylum-processor-WardRV) harts, their interrupt controllers and a RAM that they share. A **connectivity cluster** has the peripherals: UART, SPI, I2C, timer... Each cluster has its own interconnect, and a compute cluster reaches the peripherals through one bus with 32-bit addresses. The compute clusters talk to each other through **links**: each cluster has one on each of its four faces, north, south, west and east, and the clusters are placed side by side as on a grid. For a smaller SoC, complete and on a board, see [PicoSoC](https://github.com/deuskane/asylum-soc-picosoc).
 
 ## Features
 
@@ -42,6 +42,7 @@ Bedlam is built from two kinds of clusters. A **compute cluster** has several [W
 - One interrupt controller per hart: each hart chooses its interrupts
 - Software interrupts: a hart interrupts another one
 - 32-bit addresses, 8-bit data: a 32-bit access takes four transfers
+- Links with the four neighbor clusters: one mailbox per face, and an interrupt when a byte arrives
 - Optional debug unit, one for all the harts of the cluster: GDB shows one thread per hart
 - The debugger reads and writes the memory and the registers while the harts run
 - The same program for every hart, which reads its number in `mhartid`
@@ -58,7 +59,8 @@ flowchart TB
     GIC["GIC"] -- interrupt --> CPU
     SWIRQ["Software interrupt"] -- line 7 --> GIC
   end
-  ITS["its_i"] -- lines 6 to 0 --> GIC
+  ITS["its_i"] -- lines 5 to 0 --> GIC
+  LINK["Mailbox of each face"] -- line 6 --> GIC
   DEBUG["Debug unit (DEBUG_ENABLE)"] -- "halt, resume" --> CPU
   JTAG["JTAG pins"] --> DEBUG
   CPU --> ICN["Interconnect"]
@@ -66,6 +68,7 @@ flowchart TB
   ICN --> GIC
   ICN --> SWIRQ
   ICN --> RAM["RAM"]
+  ICN --> LINK <--> FACES["Links: north, south, west, east"]
   ICN --> EXT["sbi_ini_o: other clusters"]
 ```
 
@@ -83,6 +86,24 @@ flowchart LR
   ICN --> CRC["CRC"]
   ICN --> SPINLOCK["Spinlock"]
   GPIO & UART & SPI & TIMER -- interrupt --> ITS["its_o"]
+```
+
+Links: a compute cluster ends them in its mailboxes, a connectivity cluster lets them through. Here, A and B are neighbors, and C and D too:
+
+```mermaid
+flowchart TB
+  A["Compute A"]
+  C["Compute C"]
+  D["Compute D"]
+  B["Compute B"]
+  A <-- "A south" --> N
+  W <-- "C east" --> C
+  E <-- "D west" --> D
+  B <-- "B north" --> S
+  subgraph P["Connectivity cluster"]
+    N["north"] <--> S["south"]
+    W["west"] <--> E["east"]
+  end
 ```
 
 ## Getting Started
@@ -109,9 +130,13 @@ use     asylum.Bedlam_pkg.all;
     port map
     ( clk_i           => clk
      ,arst_b_i        => arst_b
-     ,its_i           => its              -- (6 downto 0)
+     ,its_i           => its              -- (5 downto 0)
      ,sbi_ini_o       => sbi_ini          -- 32 address bits, 8-bit data
      ,sbi_tgt_i       => sbi_tgt
+     ,link_tx_ini_o   => tx_ini           -- a link without neighbor: open
+     ,link_tx_tgt_i   => tx_tgt
+     ,link_rx_ini_i   => rx_ini
+     ,link_rx_tgt_o   => rx_tgt
      ,jtag_tgt_o      => open             -- with DEBUG_ENABLE: the JTAG pins
     );
 ```
@@ -124,9 +149,11 @@ Compute cluster: **`Bedlam_compute`** ([hdl/Bedlam_compute.vhd](hdl/Bedlam_compu
 |-------|------|-----------|------|-------------|
 | Clock, reset | `clk_i` | in | std_logic | Clock |
 | | `arst_b_i` | in | std_logic | Asynchronous reset, active low |
-| Interrupt | `its_i` | in | std_logic_vector(6 downto 0) | Interrupts of the other clusters, active high, synchronous to `clk_i`. Every hart receives them |
+| Interrupt | `its_i` | in | std_logic_vector(5 downto 0) | Interrupts of the other clusters, active high, synchronous to `clk_i`. Every hart receives them |
 | Bus | `sbi_ini_o` | out | sbi_ini_t | SBI requests outside the cluster: 32 address bits, 8-bit data |
 | | `sbi_tgt_i` | in | sbi_tgt_t | SBI response. Every address must be answered, otherwise the cluster stops |
+| Links | `link_tx_ini_o`, `link_tx_tgt_i` | out, in | bedlam_link_inis_t, bedlam_link_tgts_t | AXI-Stream to the neighbor of each face: `tdata` and `tvalid`, `tready`. Index: `BEDLAM_NORTH`, `BEDLAM_SOUTH`, `BEDLAM_WEST`, `BEDLAM_EAST` |
+| | `link_rx_ini_i`, `link_rx_tgt_o` | in, out | bedlam_link_inis_t, bedlam_link_tgts_t | AXI-Stream from the neighbor of each face. Without neighbor, both inputs stay open |
 | JTAG | `jtag_ini_i` | in | jtag_ini_t | TCK, TMS, TDI. TRST* is not used. Can stay open without `DEBUG_ENABLE` |
 | | `jtag_tgt_o` | out | jtag_tgt_t | TDO and its output enable. Without `DEBUG_ENABLE`, TDO = TDI: the cluster is a wire in the JTAG chain |
 
@@ -139,6 +166,8 @@ Connectivity cluster: **`Bedlam_connectivity`** ([hdl/Bedlam_connectivity.vhd](h
 | Bus | `sbi_ini_i` | in | sbi_ini_t | SBI requests: 32 address bits, the offset in the cluster, and 8-bit data |
 | | `sbi_tgt_o` | out | sbi_tgt_t | SBI response |
 | Interrupt | `its_o` | out | std_logic_vector(3 downto 0) | [Interrupt lines](#peripherals-and-interrupts), active high, synchronous to `clk_i` |
+| Links | `link_tx_ini_o`, `link_tx_tgt_i` | out, in | bedlam_link_inis_t, bedlam_link_tgts_t | AXI-Stream to the neighbor of each face: `tdata` and `tvalid`, `tready`. Index: `BEDLAM_NORTH`, `BEDLAM_SOUTH`, `BEDLAM_WEST`, `BEDLAM_EAST` |
+| | `link_rx_ini_i`, `link_rx_tgt_o` | in, out | bedlam_link_inis_t, bedlam_link_tgts_t | AXI-Stream from the neighbor of each face: it leaves on the opposite face, without register |
 | GPIO | `gpio_i`, `gpio_o`, `gpio_oe_o` | in, out, out | std_logic_vector(8*NB_GPIO-1 downto 0) | Bank b is `8*b+7 downto 8*b`. Inputs after the reset |
 | UART | `uart_tx_o`, `uart_rx_i` | out, in | std_logic | Data |
 | | `uart_cts_b_i`, `uart_rts_b_o` | in, out | std_logic | Flow control, active low |
@@ -158,6 +187,7 @@ Connectivity cluster: **`Bedlam_connectivity`** ([hdl/Bedlam_connectivity.vhd](h
 | `CLUSTER_ID` | natural | `0` | Number of the cluster, 0 to 255: bits 15:8 of `mhartid` |
 | `NB_HART` | positive | `2` | Number of harts. Simulated with 1, 2 and 4 |
 | `RAM_DEPTH` | positive | `1024` | Bytes of the RAM, a power of 2. Another size: also `_ram_size` of [link.ld](esw/system/link.ld) |
+| `LINK_DEPTH` | positive | `4` | Depth of each FIFO of the mailboxes of the links, a power of 2 |
 | `DEBUG_ENABLE` | boolean | `false` | Debug unit of the cluster. 32 harts at most |
 | `NB_TRIGGERS` | natural | `2` | Hardware breakpoints of each hart, with `DEBUG_ENABLE` |
 | `SIM_RANDOM_INIT` | boolean | `false` | Simulation only: random content of the RAM at the start, otherwise `'U'` |
@@ -192,6 +222,7 @@ Every compute cluster has the same map, and sees its own targets.
 | `0x0000_0000` | 4 KB | ROM of the hart, for its instructions only: a load or a store leaves the cluster |
 | `0x0200_0000` + h * `0x10` | 2 B | [GIC](https://github.com/deuskane/asylum-system-gic) of hart h |
 | `0x0200_0004` + h * `0x10` | 4 B | Software interrupt of hart h: a [GPIO](https://github.com/deuskane/asylum-component-gpio) of 1 bit |
+| `0x0201_0000` + f * `0x10` | 2 B | [Mailbox](https://github.com/deuskane/asylum-system-mailbox) of face f: 0 north, 1 south, 2 west, 3 east |
 | `0x8000_0000` | 1 KB | RAM |
 | Others | | Outside the cluster (`sbi_ini_o`) |
 
@@ -215,6 +246,16 @@ The peripherals are the other Asylum IPs, without any change: the cluster only a
 
 Two harts that use the same peripheral must first take a lock of the spinlock: a read takes the lock and says if it was free, in one access.
 
+### Links
+
+On each face, a [mailbox](https://github.com/deuskane/asylum-system-mailbox) gives the bytes written by the harts to the neighbor, and keeps the bytes of the neighbor until a hart reads them. Between two compute clusters, a link holds `2 * LINK_DEPTH` bytes in each direction, then `full = 1`: no byte is lost if the software reads `status` before each access.
+
+An access to a mailbox never waits: a neighbor that does not read cannot stop the bus. A write to a full mailbox is dropped.
+
+A connectivity cluster only connects its opposite faces: north with south, west with east. The two compute clusters on each side are neighbors, as if it was not there. The links do not reach the peripherals, which are on the bus.
+
+Only the neighbors are connected: to reach another cluster, the software of the clusters in between must forward the bytes. All the clusters use the same clock.
+
 ### Shared bus
 
 The interconnect serves one access at a time, each hart in its turn (round-robin), and the debug unit as one more hart. The bus has 8 data bits: a 16-bit or 32-bit access is a sequence of bytes, and another hart can come in between. **Only the accesses of 8 bits are atomic.**
@@ -229,11 +270,11 @@ With `DEBUG_ENABLE`, the cluster has one [debug unit](https://github.com/deuskan
 
 The debug unit is also a master of the interconnect (System Bus Access): the debugger reads and writes the RAM, the registers of the cluster and the addresses outside it, while the harts run or not. It does not see the ROM, as the harts. An access of 16 or 32 bits is a sequence of bytes: a hart can change the variable in between.
 
-A reset by the debugger restarts the whole cluster, except its debug unit: harts, interrupt controllers, software interrupts, interconnect. An access of the debugger during this reset waits for its end. The RAM keeps its content, and the other clusters are not reset.
+A reset by the debugger restarts the whole cluster, except its debug unit: harts, interrupt controllers, software interrupts, mailboxes of the links, interconnect. The bytes that were in these mailboxes are lost. An access of the debugger during this reset waits for its end. The RAM keeps its content, and the other clusters are not reset.
 
 ## Registers
 
-Bedlam has no register of its own: see the section Registers of the [GIC](https://github.com/deuskane/asylum-system-gic#registers) and of each [peripheral](#peripherals-and-interrupts).
+Bedlam has no register of its own: see the section Registers of the [GIC](https://github.com/deuskane/asylum-system-gic#registers), of the [mailbox](https://github.com/deuskane/asylum-system-mailbox#registers) (`sbi_mailbox_axis`) and of each [peripheral](#peripherals-and-interrupts).
 
 ## Programmer's Guide
 
@@ -241,6 +282,11 @@ Bedlam has no register of its own: see the section Registers of the [GIC](https:
 2. Add a target to [Bedlam.core](Bedlam.core), with the file and `-DNB_HART=<n>` given to `gen_esw`.
 3. Share data with global variables. Another hart sees them only if they are `volatile`.
 4. To wait for another hart, use a flag of 8 bits that only one hart writes, as `test_barrier` in [esw/include/test.h](esw/include/test.h).
+
+5. To talk to a neighbor cluster, use `link_send` and `link_receive` of [esw/include/link.h](esw/include/link.h). They never wait: they return 0 when there is no room, or no byte.
+
+> [!IMPORTANT]
+> Use one hart per face, or take a lock: two harts that send on the same face can lose a byte. And receive while you send: if both sides only send, the link fills and both wait forever.
 
 > [!WARNING]
 > WardRV has no atomic instruction: two harts that do `n++` on the same variable can lose a count.
@@ -328,10 +374,11 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `ext` | The 32 address bits of the accesses outside the cluster, around each target |
 | `gic` | A line interrupts only the harts that unmask it |
 | `swirq` | Each hart interrupts the next one, in a ring |
+| `link` | Mailbox of each face: filled, read, accesses when full and empty, interrupt. The testbench returns the bytes of each face, changed |
 | `debug_halt` | Through the JTAG pins: each hart halted then resumed while the others run, its `mhartid` |
 | `debug_reset` | Through the JTAG pins: the cluster restarts, the debug unit keeps its state |
 | `debug_bus` | Through the JTAG pins, while the harts run: RAM with 8, 16 and 32 bits, registers of each hart, addresses outside the cluster |
-| `debug_bus_reset` | Through the JTAG pins: an access during the reset ends after it, the RAM keeps its content |
+| `debug_bus_reset` | Through the JTAG pins: an access during the reset ends after it, the RAM keeps its content, the links are empty |
 
 [sim/openocd/tb_Bedlam_openocd.vhd](sim/openocd/tb_Bedlam_openocd.vhd) connects OpenOCD and GDB to the cluster. Each scenario is a function of [bedlam.py](sim/openocd/bedlam.py): `reset`, `breakpoint`, `step`, `ram` (shared RAM from the thread of each hart), and `bus` (RAM while the harts run). Targets: `sim_compute_<n>h_openocd_<name>`, with 2 and 4 harts.
 
@@ -349,8 +396,11 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `pwm` | Period and high time of the pin |
 | `crc` | CRC-16 of Modbus of `"123456789"` |
 | `spinlock` | Two locks taken and released |
+| `link` | Each face goes through to the opposite one, and only to it |
 
-Not simulated: the two clusters together, `NB_GPIO` other than 3 (synthesis checked with 1, 2 and 4), dual, quad and octal SPI through the pins of the cluster, more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` other than 1024, the order of the harts on the bus (tested by the [interconnect](https://github.com/deuskane/asylum-infrastructure_icn#design-verification)). How to run the targets, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+[sim/mesh/tb_Bedlam_mesh.vhd](sim/mesh/tb_Bedlam_mesh.vhd) puts a compute cluster on each face of a connectivity cluster (`sim_mesh_link`). Their programs exchange 64 bytes in each direction through it, north with south and west with east at the same time. The faces without neighbor fill up and receive nothing.
+
+Not simulated: a hart that uses a peripheral, `NB_GPIO` other than 3 (synthesis checked with 1, 2 and 4), dual, quad and octal SPI through the pins of the cluster, more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` other than 1024, the order of the harts on the bus (tested by the [interconnect](https://github.com/deuskane/asylum-infrastructure_icn#design-verification)). How to run the targets, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
@@ -369,6 +419,7 @@ Not simulated: the two clusters together, `NB_GPIO` other than 3 (synthesis chec
 | `asylum:component:crc` (>= 1.2.0) | [asylum-component-crc](https://github.com/deuskane/asylum-component-crc) | CRC |
 | `asylum:system:spinlock` (>= 1.0.2) | [asylum-system-spinlock](https://github.com/deuskane/asylum-system-spinlock) | Locks between the harts |
 | `asylum:component:ram` (>= 1.4.0) | [asylum-component-ram](https://github.com/deuskane/asylum-component-ram) | RAM |
+| `asylum:system:mailbox` (>= 1.2.0) | [asylum-system-mailbox](https://github.com/deuskane/asylum-system-mailbox) | Links: `sbi_mailbox_axis` |
 | `asylum:utils:pkg` (>= 1.14.0) | [asylum-utils-pkg](https://github.com/deuskane/asylum-utils-pkg) | `sbi_pkg`, `math_pkg` |
 | `asylum:utils:generators` (>= 2.13.0) | [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) | `rvcc_gen` (ROM from a C program), `ghdl_synth` for the lint targets |
 | `asylum:verification:uvvm`, `asylum:verification:openocd` | [asylum-verification-uvvm](https://github.com/deuskane/asylum-verification-uvvm) | JTAG BFM, OpenOCD co-simulation |
