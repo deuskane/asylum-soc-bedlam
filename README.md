@@ -13,7 +13,7 @@
 Part of the [Asylum project](https://github.com/deuskane/asylum-project), a collection of small IP cores, written to be read and learned from.
 
 > [!NOTE]
-> Work in progress: only the compute cluster exists. There is no top level and no peripheral yet.
+> Work in progress: the two clusters exist, each one is tested alone. There is no top level yet.
 
 ## Table of Contents
 
@@ -33,7 +33,7 @@ Part of the [Asylum project](https://github.com/deuskane/asylum-project), a coll
 
 ## Overview
 
-Bedlam is built from two kinds of clusters. A **compute cluster** has several [WardRV](https://github.com/deuskane/asylum-processor-WardRV) harts, their interrupt controllers and a RAM that they share. A **connectivity cluster** (to come) has the peripherals: UART, SPI, I2C, timer... Each cluster has its own interconnect, and a cluster reaches the others through one bus with 32-bit addresses. For a smaller SoC, complete and on a board, see [PicoSoC](https://github.com/deuskane/asylum-soc-picosoc).
+Bedlam is built from two kinds of clusters. A **compute cluster** has several [WardRV](https://github.com/deuskane/asylum-processor-WardRV) harts, their interrupt controllers and a RAM that they share. A **connectivity cluster** has the peripherals: UART, SPI, I2C, timer... Each cluster has its own interconnect, and a compute cluster reaches the others through one bus with 32-bit addresses. For a smaller SoC, complete and on a board, see [PicoSoC](https://github.com/deuskane/asylum-soc-picosoc).
 
 ## Features
 
@@ -45,8 +45,11 @@ Bedlam is built from two kinds of clusters. A **compute cluster** has several [W
 - Optional debug unit, one for all the harts of the cluster: GDB shows one thread per hart
 - The debugger reads and writes the memory and the registers while the harts run
 - The same program for every hart, which reads its number in `mhartid`
+- Peripherals in their own cluster: GPIO, UART, SPI, I2C, timer, PWM, CRC, and spinlocks to share them between the harts
 
 ## Block Diagram
+
+Compute cluster:
 
 ```mermaid
 flowchart TB
@@ -66,6 +69,22 @@ flowchart TB
   ICN --> EXT["sbi_ini_o: other clusters"]
 ```
 
+Connectivity cluster:
+
+```mermaid
+flowchart LR
+  BUS["sbi_ini_i: compute clusters"] --> ICN["Interconnect"]
+  ICN --> GPIO["GPIO, NB_GPIO banks"] --> PINS["Pins"]
+  ICN --> UART["UART"] --> PINS
+  ICN --> SPI["SPI"] --> PINS
+  ICN --> I2C["I2C"] --> PINS
+  ICN --> PWM["PWM"] --> PINS
+  ICN --> TIMER["Timer"]
+  ICN --> CRC["CRC"]
+  ICN --> SPINLOCK["Spinlock"]
+  GPIO & UART & SPI & TIMER -- interrupt --> ITS["its_o"]
+```
+
 ## Getting Started
 
 Setup of FuseSoC and of the tools: [using an Asylum IP](https://github.com/deuskane/asylum-project/blob/main/doc/using-an-ip.md). Then:
@@ -73,6 +92,7 @@ Setup of FuseSoC and of the tools: [using an Asylum IP](https://github.com/deusk
 ```bash
 make help                   # the targets
 make sim_compute_2h_boot    # compile esw/test/test_boot.c, simulate it on 2 harts
+make sim_connectivity_uart  # the UART of the connectivity cluster
 ```
 
 To use the cluster in a design, add `asylum:soc:Bedlam` to the `depend` list of your core, generate the entity `ROM_compute` as `gen_esw` does in [Bedlam.core](Bedlam.core), then instantiate `Bedlam_compute`:
@@ -110,7 +130,28 @@ Compute cluster: **`Bedlam_compute`** ([hdl/Bedlam_compute.vhd](hdl/Bedlam_compu
 | JTAG | `jtag_ini_i` | in | jtag_ini_t | TCK, TMS, TDI. TRST* is not used. Can stay open without `DEBUG_ENABLE` |
 | | `jtag_tgt_o` | out | jtag_tgt_t | TDO and its output enable. Without `DEBUG_ENABLE`, TDO = TDI: the cluster is a wire in the JTAG chain |
 
+Connectivity cluster: **`Bedlam_connectivity`** ([hdl/Bedlam_connectivity.vhd](hdl/Bedlam_connectivity.vhd)). The pins have no tri-state buffer: each output has its output enable, active high.
+
+| Group | Name | Direction | Type | Description |
+|-------|------|-----------|------|-------------|
+| Clock, reset | `clk_i` | in | std_logic | Clock |
+| | `arst_b_i` | in | std_logic | Asynchronous reset, active low |
+| Bus | `sbi_ini_i` | in | sbi_ini_t | SBI requests: 32 address bits, the offset in the cluster, and 8-bit data |
+| | `sbi_tgt_o` | out | sbi_tgt_t | SBI response |
+| Interrupt | `its_o` | out | std_logic_vector(3 downto 0) | [Interrupt lines](#peripherals-and-interrupts), active high, synchronous to `clk_i` |
+| GPIO | `gpio_i`, `gpio_o`, `gpio_oe_o` | in, out, out | std_logic_vector(8*NB_GPIO-1 downto 0) | Bank b is `8*b+7 downto 8*b`. Inputs after the reset |
+| UART | `uart_tx_o`, `uart_rx_i` | out, in | std_logic | Data |
+| | `uart_cts_b_i`, `uart_rts_b_o` | in, out | std_logic | Flow control, active low |
+| SPI | `spi_sclk_o`, `spi_sclk_oe_o` | out | std_logic | Clock |
+| | `spi_cs_b_o`, `spi_cs_b_oe_o` | out | std_logic_vector(3 downto 0) | Chip selects, active low |
+| | `spi_io_i`, `spi_io_o`, `spi_io_oe_o` | in, out, out | std_logic_vector(7 downto 0) | 0 MOSI, 1 MISO, 2 WP#, 3 HOLD#, or the 2, 4 or 8 data lines |
+| I2C | `i2c_scl_i`, `i2c_scl_o`, `i2c_scl_oe_o` | in, out, out | std_logic | Clock, open drain |
+| | `i2c_sda_i`, `i2c_sda_o`, `i2c_sda_oe_o` | in, out, out | std_logic | Data, open drain |
+| PWM | `pwm_o` | out | std_logic | PWM |
+
 ## Configuration
+
+`Bedlam_compute`:
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
@@ -120,6 +161,15 @@ Compute cluster: **`Bedlam_compute`** ([hdl/Bedlam_compute.vhd](hdl/Bedlam_compu
 | `DEBUG_ENABLE` | boolean | `false` | Debug unit of the cluster. 32 harts at most |
 | `NB_TRIGGERS` | natural | `2` | Hardware breakpoints of each hart, with `DEBUG_ENABLE` |
 | `SIM_RANDOM_INIT` | boolean | `false` | Simulation only: random content of the RAM at the start, otherwise `'U'` |
+
+`Bedlam_connectivity`:
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `CLOCK_FREQ` | positive | `50_000_000` | Frequency of `clk_i` in Hz, 102 MHz at most: for the speed of the UART and of the I2C (100 kHz) after the reset |
+| `BAUD_RATE` | positive | `115_200` | Speed of the UART after the reset |
+| `NB_GPIO` | positive | `3` | Number of GPIO banks, 1 to 4, of 8 pins each |
+| `FIFO_DEPTH` | positive | `4` | Depth of each FIFO of the UART, the SPI and the I2C, a power of 2 |
 
 ## Resources
 
@@ -131,6 +181,7 @@ Not measured yet.
 |------|------|------|
 | [hdl/Bedlam_pkg.vhd](hdl/Bedlam_pkg.vhd) | `Bedlam_pkg` | Address map, interrupt lines, components |
 | [hdl/Bedlam_compute.vhd](hdl/Bedlam_compute.vhd) | `Bedlam_compute` | Compute cluster |
+| [hdl/Bedlam_connectivity.vhd](hdl/Bedlam_connectivity.vhd) | `Bedlam_connectivity` | Connectivity cluster |
 
 ### Memory map
 
@@ -144,7 +195,25 @@ Every compute cluster has the same map, and sees its own targets.
 | `0x8000_0000` | 1 KB | RAM |
 | Others | | Outside the cluster (`sbi_ini_o`) |
 
-Reserved outside the cluster: `0x1000_0000` for the connectivity cluster, `0x2000_0000` for what the clusters share.
+Outside the cluster, `0x1000_0000` is the connectivity cluster and `0x2000_0000` is reserved for what the clusters share.
+
+### Peripherals and interrupts
+
+The peripherals are the other Asylum IPs, without any change: the cluster only adds an interconnect, which gives to each one its addresses. The cluster receives offsets: the interconnect of the top level will remove the base address.
+
+| Address | Peripheral | Line of `its_o` |
+|---------|------------|-----------------|
+| `0x1000_0000` + b * `0x4` | [GPIO](https://github.com/deuskane/asylum-component-gpio) bank b | 0, common to the banks, on both edges of the inputs |
+| `0x1000_0010` | [UART](https://github.com/deuskane/asylum-communication-uart) | 1 |
+| `0x1000_0020` | [SPI](https://github.com/deuskane/asylum-communication-spi) | 2 |
+| `0x1000_0030` | [I2C](https://github.com/deuskane/asylum-communication-i2c) | None: the software reads `status` |
+| `0x1000_0040` | [Timer](https://github.com/deuskane/asylum-component-timer) | 3 |
+| `0x1000_0050` | [PWM](https://github.com/deuskane/asylum-component-pwm) | |
+| `0x1000_0060` | [CRC](https://github.com/deuskane/asylum-component-crc): CRC-16 of Modbus | |
+| `0x1000_0070` | [Spinlock](https://github.com/deuskane/asylum-system-spinlock) | |
+| Others | Nothing: a read gives 0, a write is ignored | |
+
+Two harts that use the same peripheral must first take a lock of the spinlock: a read takes the lock and says if it was free, in one access.
 
 ### Shared bus
 
@@ -164,7 +233,7 @@ A reset by the debugger restarts the whole cluster, except its debug unit: harts
 
 ## Registers
 
-Bedlam has no register of its own: see the registers of the [GIC](https://github.com/deuskane/asylum-system-gic#registers) and of the [GPIO](https://github.com/deuskane/asylum-component-gpio#registers).
+Bedlam has no register of its own: see the section Registers of the [GIC](https://github.com/deuskane/asylum-system-gic#registers) and of each [peripheral](#peripherals-and-interrupts).
 
 ## Programmer's Guide
 
@@ -175,6 +244,9 @@ Bedlam has no register of its own: see the registers of the [GIC](https://github
 
 > [!WARNING]
 > WardRV has no atomic instruction: two harts that do `n++` on the same variable can lose a count.
+
+> [!WARNING]
+> A read of an empty FIFO, or a write to a full one, in the UART, the SPI or the I2C, waits and keeps the bus: every hart stops, and the debugger too. Read the status of the peripheral first.
 
 > [!WARNING]
 > No constant table and no initialized global variable: the harts cannot read the ROM as data. The link stops with an error.
@@ -263,7 +335,22 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 
 [sim/openocd/tb_Bedlam_openocd.vhd](sim/openocd/tb_Bedlam_openocd.vhd) connects OpenOCD and GDB to the cluster. Each scenario is a function of [bedlam.py](sim/openocd/bedlam.py): `reset`, `breakpoint`, `step`, `ram` (shared RAM from the thread of each hart), and `bus` (RAM while the harts run). Targets: `sim_compute_<n>h_openocd_<name>`, with 2 and 4 harts.
 
-Not simulated: more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` other than 1024, the order of the harts on the bus (tested by the [interconnect](https://github.com/deuskane/asylum-infrastructure_icn#design-verification)). How to run the targets, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+[sim/connectivity/tb_Bedlam_connectivity.vhd](sim/connectivity/tb_Bedlam_connectivity.vhd) tests `Bedlam_connectivity`, without a hart: the testbench reads and writes the registers itself. It checks the connections, each IP has its own tests. Targets: `sim_connectivity_<name>`.
+
+| Scenario | Checks |
+|----------|--------|
+| `map` | Registers of each peripheral at their address, addresses without peripheral |
+| `reset` | Reset values of these registers and of the pins |
+| `gpio` | Pins of each bank, interrupt on both edges |
+| `uart` | Bytes through a cable from TX to RX, baud rate, CTS# and RTS#, interrupt |
+| `spi` | One byte exchanged with each of the 4 slaves, interrupt |
+| `i2c` | Two bytes written then read in a slave (UVVM BFM), 100 kHz |
+| `timer` | Period between two interrupts |
+| `pwm` | Period and high time of the pin |
+| `crc` | CRC-16 of Modbus of `"123456789"` |
+| `spinlock` | Two locks taken and released |
+
+Not simulated: the two clusters together, `NB_GPIO` other than 3 (synthesis checked with 1, 2 and 4), dual, quad and octal SPI through the pins of the cluster, more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` other than 1024, the order of the harts on the bus (tested by the [interconnect](https://github.com/deuskane/asylum-infrastructure_icn#design-verification)). How to run the targets, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
@@ -273,7 +360,14 @@ Not simulated: more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` 
 | `asylum:debug:jtag` (>= 1.4.0) | [asylum-debug-jtag](https://github.com/deuskane/asylum-debug-jtag) | JTAG records |
 | `asylum:infrastructure:icn` (>= 1.5.0) | [asylum-infrastructure_icn](https://github.com/deuskane/asylum-infrastructure_icn) | Interconnect, addresses of any width |
 | `asylum:system:GIC` (>= 3.0.0) | [asylum-system-gic](https://github.com/deuskane/asylum-system-gic) | Interrupt controllers |
-| `asylum:component:GPIO` (>= 2.0.0) | [asylum-component-gpio](https://github.com/deuskane/asylum-component-gpio) | Software interrupts |
+| `asylum:component:GPIO` (>= 2.2.0) | [asylum-component-gpio](https://github.com/deuskane/asylum-component-gpio) | Software interrupts, GPIO banks |
+| `asylum:communication:uart` (>= 4.0.0) | [asylum-communication-uart](https://github.com/deuskane/asylum-communication-uart) | UART |
+| `asylum:communication:SPI` (>= 4.0.0) | [asylum-communication-spi](https://github.com/deuskane/asylum-communication-spi) | SPI master: interrupt, 4 chip selects |
+| `asylum:communication:I2C` (>= 2.0.0) | [asylum-communication-i2c](https://github.com/deuskane/asylum-communication-i2c) | I2C master and slave |
+| `asylum:component:timer` (>= 4.1.0) | [asylum-component-timer](https://github.com/deuskane/asylum-component-timer) | Timer |
+| `asylum:component:PWM` (>= 1.0.0) | [asylum-component-pwm](https://github.com/deuskane/asylum-component-pwm) | PWM |
+| `asylum:component:crc` (>= 1.2.0) | [asylum-component-crc](https://github.com/deuskane/asylum-component-crc) | CRC |
+| `asylum:system:spinlock` (>= 1.0.2) | [asylum-system-spinlock](https://github.com/deuskane/asylum-system-spinlock) | Locks between the harts |
 | `asylum:component:ram` (>= 1.4.0) | [asylum-component-ram](https://github.com/deuskane/asylum-component-ram) | RAM |
 | `asylum:utils:pkg` (>= 1.14.0) | [asylum-utils-pkg](https://github.com/deuskane/asylum-utils-pkg) | `sbi_pkg`, `math_pkg` |
 | `asylum:utils:generators` (>= 2.13.0) | [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) | `rvcc_gen` (ROM from a C program), `ghdl_synth` for the lint targets |
