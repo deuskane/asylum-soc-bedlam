@@ -14,6 +14,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-01  1.1      mrosiere Scenarios debug_halt, debug_reset
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -23,16 +24,20 @@ use     ieee.numeric_std.all;
 library uvvm_util;
 context uvvm_util.uvvm_util_context;
 
+library asylum_uvvm;
+use     asylum_uvvm.jtag_bfm_pkg.all;
+
 library asylum;
 use     asylum.string_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 library work;
 use     work.tb_Bedlam_compute_pkg.all;
+use     work.tb_Bedlam_compute_debug_pkg.all;
 
 package tb_Bedlam_compute_tests_pkg is
 
-  constant C_TESTS : string := "boot,stack,ram,ext,gic,swirq";
+  constant C_TESTS : string := "boot,stack,ram,ext,gic,swirq,debug_halt,debug_reset";
 
   -- Run the scenario name
   procedure run_test
@@ -43,6 +48,7 @@ package tb_Bedlam_compute_tests_pkg is
     ;signal   clk        : in    std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
+    ;signal   jtag_if    : inout t_jtag_if
     );
 
 end package tb_Bedlam_compute_tests_pkg;
@@ -170,14 +176,17 @@ package body tb_Bedlam_compute_tests_pkg is
     ;signal   clk        : in    std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
+    ;signal   jtag_if    : inout t_jtag_if
     ) is
   begin
-    if    string_eq(name, "boot" ) then test_boot    (cluster_id, nb_hart, ext);
-    elsif string_eq(name, "stack") then test_stack   (nb_hart, ram_depth, ext);
-    elsif string_eq(name, "ram"  ) then check_verdict(nb_hart, C_PASS, ext);
-    elsif string_eq(name, "ext"  ) then test_ext     (nb_hart, ext);
-    elsif string_eq(name, "gic"  ) then test_gic     (nb_hart, clk, its, ext);
-    elsif string_eq(name, "swirq") then test_swirq   (nb_hart, ext);
+    if    string_eq(name, "boot"       ) then test_boot    (cluster_id, nb_hart, ext);
+    elsif string_eq(name, "stack"      ) then test_stack   (nb_hart, ram_depth, ext);
+    elsif string_eq(name, "ram"        ) then check_verdict(nb_hart, C_PASS, ext);
+    elsif string_eq(name, "ext"        ) then test_ext     (nb_hart, ext);
+    elsif string_eq(name, "gic"        ) then test_gic     (nb_hart, clk, its, ext);
+    elsif string_eq(name, "swirq"      ) then test_swirq   (nb_hart, ext);
+    elsif string_eq(name, "debug_halt" ) then test_debug_halt (cluster_id, nb_hart, ext, jtag_if);
+    elsif string_eq(name, "debug_reset") then test_debug_reset(nb_hart, ext, jtag_if);
     else
       alert(TB_ERROR, "Unknown test """ & name & """ (tests : " & C_TESTS & ")", C_TB_SCOPE);
     end if;

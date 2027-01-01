@@ -18,9 +18,11 @@ CAPI=2:
 # 2026-12-26  0.0.0    mrosiere Created (copy of PicoSoC)
 # 2027-01-01  0.1.0    mrosiere Restart from an empty core : compute cluster
 #                               (Bedlam_compute), 32-bit addresses, 8-bit data
+# 2027-01-01  0.2.0    mrosiere Bedlam_compute : debug unit of the cluster
+#                               (DEBUG_ENABLE), one TAP for all the harts
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.1.0
+name        : asylum:soc:Bedlam:0.2.0
 description : SoC made of clusters of WardRV harts
 
 #=========================================
@@ -59,7 +61,8 @@ filesets:
       - ">=asylum:utils:generators:2.13.0"    # rvcc_gen : start_file, link_file
       - ">=asylum:utils:pkg:1.14.0"           # sbi_addrs_t of any width
       - ">=asylum:infrastructure:icn:1.5.0"   # Addresses of any width
-      - ">=asylum:processor:WardRV:1.8.0"
+      - ">=asylum:processor:WardRV:1.8.16"    # NB_HART of WardRV_debug
+      - ">=asylum:debug:jtag:1.4.0"           # JTAG_INI_NULL
       - ">=asylum:system:GIC:3.0.0"
       - ">=asylum:component:GPIO:2.0.0"
       - ">=asylum:component:ram:1.4.0"        # SIM_RANDOM_INIT
@@ -69,11 +72,13 @@ filesets:
   #---------------------------------------
     files        :
       - sim/compute/tb_Bedlam_compute_pkg.vhd
+      - sim/compute/tb_Bedlam_compute_debug_pkg.vhd
       - sim/compute/tb_Bedlam_compute_tests_pkg.vhd
       - sim/compute/tb_Bedlam_compute.vhd
     file_type    : vhdlSource-2008
     depend       :
       - bitvis:verification:uvvm
+      - ">=asylum:verification:uvvm:1.1.0"    # jtag_bfm_pkg
 
   #---------------------------------------
   syn:
@@ -136,6 +141,13 @@ targets:
     << : *lint_ghdl_synth
     description     : Synthesis check of Bedlam_compute, 4 harts
     parameters      : [NB_HART=4]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_4h_debug :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 4 harts and their debug unit
+    parameters      : [NB_HART=4, DEBUG_ENABLE=true]
 
   #---------------------------------------
   # tb_Bedlam_compute : one target per scenario (TEST) and number of harts.
@@ -258,6 +270,38 @@ targets:
     generate        : [gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=swirq, NB_HART=4]
 
+  #---------------------------------------
+  sim_compute_2h_debug_halt :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - each hart halted then resumed through JTAG, the others run
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_halt, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_2h_debug_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_reset, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_halt :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - each hart halted then resumed through JTAG, the others run
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_halt, NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_reset, NB_HART=4, DEBUG_ENABLE=true]
+
 #=========================================
 scripts:
 #=========================================
@@ -276,6 +320,12 @@ parameters :
     description : Number of harts of the compute cluster
     datatype    : int
     default     : 2
+    paramtype   : generic
+
+  DEBUG_ENABLE :
+    description : Debug unit of the compute cluster
+    datatype    : bool
+    default     : false
     paramtype   : generic
 
   TEST :

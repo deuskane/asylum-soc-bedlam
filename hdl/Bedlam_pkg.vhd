@@ -20,6 +20,7 @@ use     ieee.std_logic_1164.all;
 
 library asylum;
 use     asylum.sbi_pkg.all;
+use     asylum.jtag_pkg.all;
 
 package Bedlam_pkg is
 
@@ -55,6 +56,8 @@ component Bedlam_compute is
     (CLUSTER_ID       : natural range 0 to 255 := 0     -- mhartid = CLUSTER_ID * 256 + index of the hart in the cluster
     ;NB_HART          : positive               := 2     -- Number of harts
     ;RAM_DEPTH        : positive               := 1024  -- Size of the RAM in bytes, a power of 2
+    ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
+    ;NB_TRIGGERS      : natural                := 2     -- Hardware breakpoints of each hart (DEBUG_ENABLE)
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
@@ -68,6 +71,10 @@ component Bedlam_compute is
     ;sbi_ini_o        : out sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_i        : in  sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
+
+    -- JTAG pins of the debug unit, without TRST*. TDO = TDI without DEBUG_ENABLE
+    ;jtag_ini_i       : in  jtag_ini_t := JTAG_INI_NULL
+    ;jtag_tgt_o       : out jtag_tgt_t
     );
 end component Bedlam_compute;
 

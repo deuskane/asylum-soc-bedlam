@@ -14,6 +14,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-01  1.1      mrosiere JTAG pins of the debug unit (DEBUG_ENABLE)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -22,8 +23,12 @@ use     ieee.std_logic_1164.all;
 library uvvm_util;
 context uvvm_util.uvvm_util_context;
 
+library asylum_uvvm;
+use     asylum_uvvm.jtag_bfm_pkg.all;
+
 library asylum;
 use     asylum.sbi_pkg.all;
+use     asylum.jtag_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 library work;
@@ -34,6 +39,7 @@ entity tb_Bedlam_compute is
   generic
     (TEST             : string   := "boot" -- Scenario (C_TESTS)
     ;NB_HART          : positive := 2      -- Harts of the DUT, also NB_HART of the program
+    ;DEBUG_ENABLE     : boolean  := false  -- Scenarios debug_*
     );
 end entity tb_Bedlam_compute;
 
@@ -54,6 +60,10 @@ architecture sim of tb_Bedlam_compute is
   signal   ready_r      : std_logic := '0';
   signal   ext          : ext_t     := C_EXT_INIT;
 
+  signal   jtag_if      : t_jtag_if := init_jtag_if_signals;
+  signal   jtag_ini     : jtag_ini_t;
+  signal   jtag_tgt     : jtag_tgt_t;
+
 begin
 
   clock_generator(clk, clk_ena, C_CLK_PERIOD, "TB Clock");
@@ -66,6 +76,7 @@ begin
     (CLUSTER_ID       => C_CLUSTER_ID
     ,NB_HART          => NB_HART
     ,RAM_DEPTH        => C_RAM_DEPTH
+    ,DEBUG_ENABLE     => DEBUG_ENABLE
     ,SIM_RANDOM_INIT  => true
     )
     port map
@@ -74,7 +85,12 @@ begin
     ,its_i            => its
     ,sbi_ini_o        => sbi_ini
     ,sbi_tgt_i        => sbi_tgt
+    ,jtag_ini_i       => jtag_ini
+    ,jtag_tgt_o       => jtag_tgt
     );
+
+  jtag_ini    <= (tck => jtag_if.tck, trst_n => '1', tms => jtag_if.tms, tdi => jtag_if.tdi);
+  jtag_if.tdo <= jtag_tgt.tdo when jtag_tgt.tdo_en = '1' else 'Z';
 
   -----------------------------------------------------------------------------
   -- Outside of the cluster : one wait state
@@ -106,7 +122,7 @@ begin
     wait until falling_edge(clk);
     arst_b <= '1';
 
-    run_test(TEST, C_CLUSTER_ID, NB_HART, C_RAM_DEPTH, clk, its, ext);
+    run_test(TEST, C_CLUSTER_ID, NB_HART, C_RAM_DEPTH, clk, its, ext, jtag_if);
 
     report_alert_counters(FINAL);
     std.env.stop;

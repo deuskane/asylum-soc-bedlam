@@ -11,12 +11,15 @@
 --              a hart writes 1 in the register of another one to interrupt it.
 --              One interconnect, one access at a time. An access outside the
 --              cluster leaves through sbi_ini_o.
+--              With DEBUG_ENABLE, one debug unit (one JTAG TAP) for all the
+--              harts : hart h of the debugger is hart h of the cluster.
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-01  1.1      mrosiere Debug unit of the cluster (DEBUG_ENABLE)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -32,6 +35,8 @@ use     asylum.gpio_pkg.all;
 use     asylum.GPIO_csr_pkg.all;
 use     asylum.GIC_pkg.all;
 use     asylum.GIC_csr_pkg.all;
+use     asylum.jtag_pkg.all;
+use     asylum.WardRV_debug_pkg.all;
 use     asylum.ROM_compute_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
@@ -40,6 +45,8 @@ entity Bedlam_compute is
     (CLUSTER_ID       : natural range 0 to 255 := 0     -- mhartid = CLUSTER_ID * 256 + index of the hart in the cluster
     ;NB_HART          : positive               := 2     -- Number of harts
     ;RAM_DEPTH        : positive               := 1024  -- Size of the RAM in bytes, a power of 2
+    ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
+    ;NB_TRIGGERS      : natural                := 2     -- Hardware breakpoints of each hart (DEBUG_ENABLE)
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
@@ -53,6 +60,10 @@ entity Bedlam_compute is
     ;sbi_ini_o        : out sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_i        : in  sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
+
+    -- JTAG pins of the debug unit, without TRST*. TDO = TDI without DEBUG_ENABLE
+    ;jtag_ini_i       : in  jtag_ini_t := JTAG_INI_NULL
+    ;jtag_tgt_o       : out jtag_tgt_t
     );
 end entity Bedlam_compute;
 
@@ -102,7 +113,18 @@ architecture rtl of Bedlam_compute is
                                                                     wdata(SBI_DATA_WIDTH   -1 downto 0));
   signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
 
+  -- Reset of the cluster, without its debug unit
+  signal   ndmreset              : std_logic; -- Request of the debugger
+  signal   sys_arst_b            : std_logic;
+
+  -- Harts <-> debug unit
+  signal   dbg_hart_reqs         : dbg_hart_reqs_t(NB_HART-1 downto 0);
+  signal   dbg_mem_inis          : dmem_inis_t    (NB_HART-1 downto 0);
+  signal   dbg_mem_tgts          : dmem_tgts_t    (NB_HART-1 downto 0);
+
 begin  -- architecture rtl
+
+  sys_arst_b <= arst_b_i and not ndmreset; -- ndmreset is a register of clk_i
 
   gen_hart : for h in 0 to NB_HART-1 generate
     -- Instructions
@@ -124,11 +146,13 @@ begin  -- architecture rtl
       (HARTID            => std_logic_vector(to_unsigned(CLUSTER_ID * 256 + h, 32))
       ,IADDR_WIDTH       => ROM_compute_ADDR_WIDTH
       ,IADDR_ALIGN_BITS  => 2 -- iaddr_o counts words of 32 bits
+      ,DEBUG_ENABLE      => DEBUG_ENABLE
+      ,NB_TRIGGERS       => NB_TRIGGERS
       )
       port map
       (clk_i             => clk_i
       ,cke_i             => '1'
-      ,arstn_i           => arst_b_i
+      ,arstn_i           => sys_arst_b
       ,ics_o             => ics
       ,iaddr_o           => iaddr
       ,idata_i           => idata
@@ -136,7 +160,9 @@ begin  -- architecture rtl
       ,sbi_tgt_i         => hart_tgts(h)
       ,interrupt_i       => itm
       ,interrupt_ack_o   => open
-      ,dbg_mem_ini_o     => open
+      ,dbg_hart_req_i    => dbg_hart_reqs(h)
+      ,dbg_mem_ini_o     => dbg_mem_inis (h)
+      ,dbg_mem_tgt_i     => dbg_mem_tgts (h)
       );
 
     ins_ROM : entity asylum.ROM_compute(rom)
@@ -161,7 +187,7 @@ begin  -- architecture rtl
       )
       port map
       (clk_i             => clk_i
-      ,arst_b_i          => arst_b_i
+      ,arst_b_i          => sys_arst_b
       ,sbi_ini_i         => target_inis(TARGET_GIC+h)
       ,sbi_tgt_o         => target_tgts(TARGET_GIC+h)
       ,its_i             => its
@@ -181,7 +207,7 @@ begin  -- architecture rtl
       port map
       (clk_i             => clk_i
       ,cke_i             => '1'
-      ,arstn_i           => arst_b_i
+      ,arstn_i           => sys_arst_b
       ,sbi_ini_i         => target_inis(TARGET_SWIRQ+h)
       ,sbi_tgt_o         => target_tgts(TARGET_SWIRQ+h)
       ,data_i            => "0"
@@ -210,7 +236,7 @@ begin  -- architecture rtl
     port map
     (clk_i                  => clk_i
     ,cke_i                  => '1'
-    ,arst_b_i               => arst_b_i
+    ,arst_b_i               => sys_arst_b
     ,sbi_inis_i             => hart_inis
     ,sbi_tgts_o             => hart_tgts
     ,sbi_inis_o             => target_inis
@@ -231,9 +257,40 @@ begin  -- architecture rtl
     )
     port map
     (clk_i             => clk_i
-    ,arst_b_i          => arst_b_i
+    ,arst_b_i          => sys_arst_b
     ,sbi_ini_i         => target_inis(TARGET_RAM)
     ,sbi_tgt_o         => target_tgts(TARGET_RAM)
     );
+
+  -----------------------------------------------------------------------------
+  -- Debug unit : one for all the harts
+  -----------------------------------------------------------------------------
+  gen_debug : if DEBUG_ENABLE generate
+    ins_debug : entity asylum.WardRV_debug
+      generic map
+      (NB_HART           => NB_HART
+      ,IDCODE_VALUE      => x"1B0" & std_logic_vector(to_unsigned(CLUSTER_ID, 8)) & x"001"
+      ,TRST_ENABLE       => false
+      )
+      port map
+      (jtag_ini_i        => jtag_ini_i
+      ,jtag_tgt_o        => jtag_tgt_o
+      ,clk_i             => clk_i
+      ,arst_b_i          => arst_b_i -- Not reset by its own request
+      ,hart_rst_b_i      => (NB_HART-1 downto 0 => sys_arst_b)
+      ,dbg_hart_req_o    => dbg_hart_reqs
+      ,dbg_mem_ini_i     => dbg_mem_inis
+      ,dbg_mem_tgt_o     => dbg_mem_tgts
+      ,ndmreset_o        => ndmreset
+      ,sba_dmem_ini_o    => open
+      );
+  end generate gen_debug;
+
+  gen_debug_b : if not DEBUG_ENABLE generate
+    jtag_tgt_o    <= (tdo => jtag_ini_i.tdi, tdo_en => '0');
+    ndmreset      <= '0';
+    dbg_hart_reqs <= (others => DBG_HART_REQ_NULL);
+    dbg_mem_tgts  <= (others => DMEM_TGT_NULL);
+  end generate gen_debug_b;
 
 end architecture rtl;
