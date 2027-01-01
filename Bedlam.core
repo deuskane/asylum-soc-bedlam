@@ -19,7 +19,8 @@ CAPI=2:
 # 2027-01-01  0.1.0    mrosiere Restart from an empty core : compute cluster
 #                               (Bedlam_compute), 32-bit addresses, 8-bit data
 # 2027-01-01  0.2.0    mrosiere Bedlam_compute : debug unit of the cluster
-#                               (DEBUG_ENABLE), one TAP for all the harts
+#                               (DEBUG_ENABLE), one TAP for all the harts ;
+#                               OpenOCD + GDB co-simulation
 #-----------------------------------------------------------------------------
 
 name        : asylum:soc:Bedlam:0.2.0
@@ -79,6 +80,20 @@ filesets:
     depend       :
       - bitvis:verification:uvvm
       - ">=asylum:verification:uvvm:1.1.0"    # jtag_bfm_pkg
+
+  #---------------------------------------
+  # openocd/gdb_lib.py comes from asylum:processor:WardRV
+  #---------------------------------------
+  sim_openocd:
+  #---------------------------------------
+    files        :
+      - sim/openocd/tb_Bedlam_openocd.vhd
+      - sim/openocd/bedlam.cfg : {file_type : user, copyto : openocd/bedlam.cfg}
+      - sim/openocd/bedlam.py  : {file_type : user, copyto : openocd/bedlam.py}
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+      - ">=asylum:verification:openocd:1.0.0" # rbb_jtag, cosim.sh
 
   #---------------------------------------
   syn:
@@ -302,6 +317,91 @@ targets:
     generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=debug_reset, NB_HART=4, DEBUG_ENABLE=true]
 
+  #---------------------------------------
+  # OpenOCD + GDB co-simulation (tb_Bedlam_openocd), one target per scenario
+  # (TEST : function test_<TEST> of sim/openocd/bedlam.py) and number of
+  # harts. Needs gcc, openocd and gdb-multiarch
+  #---------------------------------------
+  _sim_compute_openocd : &sim_openocd
+    << : *default
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - base of sim_compute_*_openocd_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_openocd]
+    toplevel        : tb_Bedlam_openocd
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+    hooks :
+      pre_build     : [cosim_build]
+      pre_run       : [cosim_start]
+      post_run      : [cosim_check]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_reset :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - reset of the cluster, every hart halts on its first instruction
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_breakpoint :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=breakpoint, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_step :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - stepi and finish on hart 0
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=step, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_ram :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM written and read from the thread of each hart
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ram, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_reset :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - reset of the cluster, every hart halts on its first instruction
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=reset, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_breakpoint :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=breakpoint, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_step :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - stepi and finish on hart 0
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=step, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_ram :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart
+    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=ram, NB_HART=4]
+
 #=========================================
 scripts:
 #=========================================
@@ -311,6 +411,18 @@ scripts:
   #---------------------------------------
   ghdl_synth :
     cmd : [bash, ghdl_synth.sh]
+
+  #---------------------------------------
+  # Hooks of sim_compute_*_openocd (rbb/ : asylum:verification:openocd)
+  #---------------------------------------
+  cosim_build :
+    cmd : [bash, rbb/cosim.sh, build]
+
+  cosim_start :
+    cmd : [bash, rbb/cosim.sh, start, openocd/bedlam.cfg, openocd/bedlam.py]
+
+  cosim_check :
+    cmd : [bash, rbb/cosim.sh, check]
 
 #=========================================
 parameters :
@@ -329,7 +441,7 @@ parameters :
     paramtype   : generic
 
   TEST :
-    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd)
+    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd and sim/openocd/bedlam.py)
     datatype    : str
     default     : boot
     paramtype   : generic
