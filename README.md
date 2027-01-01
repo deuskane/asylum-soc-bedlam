@@ -43,6 +43,7 @@ Bedlam is built from two kinds of clusters. A **compute cluster** has several [W
 - Software interrupts: a hart interrupts another one
 - 32-bit addresses, 8-bit data: a 32-bit access takes four transfers
 - Optional debug unit, one for all the harts of the cluster: GDB shows one thread per hart
+- The debugger reads and writes the memory and the registers while the harts run
 - The same program for every hart, which reads its number in `mhartid`
 
 ## Block Diagram
@@ -58,6 +59,7 @@ flowchart TB
   DEBUG["Debug unit (DEBUG_ENABLE)"] -- "halt, resume" --> CPU
   JTAG["JTAG pins"] --> DEBUG
   CPU --> ICN["Interconnect"]
+  DEBUG -- "memory access" --> ICN
   ICN --> GIC
   ICN --> SWIRQ
   ICN --> RAM["RAM"]
@@ -146,7 +148,7 @@ Reserved outside the cluster: `0x1000_0000` for the connectivity cluster, `0x200
 
 ### Shared bus
 
-The interconnect serves one access at a time, each hart in its turn (round-robin). The bus has 8 data bits: a 16-bit or 32-bit access is a sequence of bytes, and another hart can come in between. **Only the accesses of 8 bits are atomic.**
+The interconnect serves one access at a time, each hart in its turn (round-robin), and the debug unit as one more hart. The bus has 8 data bits: a 16-bit or 32-bit access is a sequence of bytes, and another hart can come in between. **Only the accesses of 8 bits are atomic.**
 
 ### Start
 
@@ -154,9 +156,11 @@ After a power-up, the content of the RAM is unknown. Hart 0 clears `.bss`, and t
 
 ### Debug
 
-With `DEBUG_ENABLE`, the cluster has one [debug unit](https://github.com/deuskane/asylum-processor-WardRV/blob/main/doc/debug-unit.md) for all its harts: one JTAG TAP, with the IDCODE `0x1B0cc001` where `cc` is `CLUSTER_ID`. The debugger halts, resumes and reads each hart separately. A halted hart reads and writes the memory for the debugger, through the interconnect.
+With `DEBUG_ENABLE`, the cluster has one [debug unit](https://github.com/deuskane/asylum-processor-WardRV/blob/main/doc/debug-unit.md) for all its harts: one JTAG TAP, with the IDCODE `0x1B0cc001` where `cc` is `CLUSTER_ID`. The debugger halts, resumes and reads each hart separately.
 
-A reset by the debugger restarts the whole cluster, except its debug unit: harts, interrupt controllers, software interrupts, interconnect. The RAM keeps its content, and the other clusters are not reset.
+The debug unit is also a master of the interconnect (System Bus Access): the debugger reads and writes the RAM, the registers of the cluster and the addresses outside it, while the harts run or not. It does not see the ROM, as the harts. An access of 16 or 32 bits is a sequence of bytes: a hart can change the variable in between.
+
+A reset by the debugger restarts the whole cluster, except its debug unit: harts, interrupt controllers, software interrupts, interconnect. An access of the debugger during this reset waits for its end. The RAM keeps its content, and the other clusters are not reset.
 
 ## Registers
 
@@ -223,9 +227,22 @@ gdb-multiarch test_debug.elf
 
 - The program is in a ROM: GDB reads the code in the ELF file (`trust-readonly-sections`), and every breakpoint is a hardware one (`gdb_breakpoint_override hard`). With `NB_TRIGGERS = 2`, keep one free for `next`, `stepi` and `finish`.
 - All the harts halt and resume together. During a `next` or a `stepi`, the other harts run.
+- A hart can halt in the middle of a `n++`, between the read and the write: if the debugger changes `n` at that moment, the hart overwrites the new value.
 
-> [!NOTE]
-> GDB cannot read the memory while the harts run: halt them first.
+To read and write the memory without a halt, use the commands of OpenOCD (GDB itself waits for a halt):
+
+```
+(gdb) print &count
+(gdb) monitor resume
+(gdb) monitor mdw 0x80000000
+(gdb) monitor mww 0x80000100 0x12345678
+(gdb) monitor halt
+```
+
+OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: the access is correct.
+
+> [!WARNING]
+> Reading a register can change it. An access that no target answers stops the bus, for the harts and for the debugger.
 
 ## Design Verification
 
@@ -241,8 +258,10 @@ gdb-multiarch test_debug.elf
 | `swirq` | Each hart interrupts the next one, in a ring |
 | `debug_halt` | Through the JTAG pins: each hart halted then resumed while the others run, its `mhartid` |
 | `debug_reset` | Through the JTAG pins: the cluster restarts, the debug unit keeps its state |
+| `debug_bus` | Through the JTAG pins, while the harts run: RAM with 8, 16 and 32 bits, registers of each hart, addresses outside the cluster |
+| `debug_bus_reset` | Through the JTAG pins: an access during the reset ends after it, the RAM keeps its content |
 
-[sim/openocd/tb_Bedlam_openocd.vhd](sim/openocd/tb_Bedlam_openocd.vhd) connects OpenOCD and GDB to the cluster. Each scenario is a function of [bedlam.py](sim/openocd/bedlam.py): `reset`, `breakpoint`, `step`, and `ram` (shared RAM from the thread of each hart). Targets: `sim_compute_<n>h_openocd_<name>`, with 2 and 4 harts.
+[sim/openocd/tb_Bedlam_openocd.vhd](sim/openocd/tb_Bedlam_openocd.vhd) connects OpenOCD and GDB to the cluster. Each scenario is a function of [bedlam.py](sim/openocd/bedlam.py): `reset`, `breakpoint`, `step`, `ram` (shared RAM from the thread of each hart), and `bus` (RAM while the harts run). Targets: `sim_compute_<n>h_openocd_<name>`, with 2 and 4 harts.
 
 Not simulated: more than 4 harts, several clusters in a JTAG chain, `RAM_DEPTH` other than 1024, the order of the harts on the bus (tested by the [interconnect](https://github.com/deuskane/asylum-infrastructure_icn#design-verification)). How to run the targets, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
