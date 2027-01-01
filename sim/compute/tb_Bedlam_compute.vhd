@@ -19,6 +19,7 @@
 
 library ieee;
 use     ieee.std_logic_1164.all;
+use     ieee.numeric_std.all;
 
 library uvvm_util;
 context uvvm_util.uvvm_util_context;
@@ -57,6 +58,11 @@ architecture sim of tb_Bedlam_compute is
                                     wdata(SBI_DATA_WIDTH   -1 downto 0));
   signal   sbi_tgt      : sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0));
 
+  signal   link_tx_ini  : bedlam_link_inis_t;
+  signal   link_tx_tgt  : bedlam_link_tgts_t;
+  signal   link_rx_ini  : bedlam_link_inis_t;
+  signal   link_rx_tgt  : bedlam_link_tgts_t;
+
   signal   ready_r      : std_logic := '0';
   signal   ext          : ext_t     := C_EXT_INIT;
 
@@ -85,12 +91,26 @@ begin
     ,its_i            => its
     ,sbi_ini_o        => sbi_ini
     ,sbi_tgt_i        => sbi_tgt
+    ,link_tx_ini_o    => link_tx_ini
+    ,link_tx_tgt_i    => link_tx_tgt
+    ,link_rx_ini_i    => link_rx_ini
+    ,link_rx_tgt_o    => link_rx_tgt
     ,jtag_ini_i       => jtag_ini
     ,jtag_tgt_o       => jtag_tgt
     );
 
   jtag_ini    <= (tck => jtag_if.tck, trst_n => '1', tms => jtag_if.tms, tdi => jtag_if.tdi);
   jtag_if.tdo <= jtag_tgt.tdo when jtag_tgt.tdo_en = '1' else 'Z';
+
+  -----------------------------------------------------------------------------
+  -- Links : each face receives its own bytes, changed with a value of the face
+  -- (KEY of esw/test/test_link.c)
+  -----------------------------------------------------------------------------
+  gen_link : for f in link_rx_ini'range generate
+    link_rx_ini(f).tdata  <= link_tx_ini(f).tdata xor std_logic_vector(to_unsigned(16#11# * 2**f, 8));
+    link_rx_ini(f).tvalid <= link_tx_ini(f).tvalid;
+    link_tx_tgt(f)        <= link_rx_tgt(f);
+  end generate gen_link;
 
   -----------------------------------------------------------------------------
   -- Outside of the cluster : one wait state

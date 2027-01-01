@@ -10,12 +10,15 @@
 --              compute cluster reaches the registers of every peripheral.
 --              The peripherals are the Asylum IPs as they are (sbi_*), the
 --              cluster only gives them an address, an interrupt line and pins.
+--              The links of the compute clusters go through it.
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-01  1.1      mrosiere Links of the compute clusters : each face goes through to
+--                               the opposite one
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -62,6 +65,13 @@ entity Bedlam_connectivity is
 
     -- Interrupts to the compute clusters (BEDLAM_IT_*), synchronous to clk_i
     ;its_o            : out std_logic_vector(BEDLAM_CONNECTIVITY_NB_ITS-1 downto 0)
+
+    -- Links of the compute clusters, one per face (BEDLAM_NORTH,
+    -- ...), that only go through
+    ;link_tx_ini_o    : out bedlam_link_inis_t
+    ;link_tx_tgt_i    : in  bedlam_link_tgts_t := (others => BEDLAM_LINK_TGT_NULL)
+    ;link_rx_ini_i    : in  bedlam_link_inis_t := (others => BEDLAM_LINK_INI_NULL)
+    ;link_rx_tgt_o    : out bedlam_link_tgts_t
 
     -- GPIO : bank b is 8*b+7 downto 8*b, inputs after reset
     ;gpio_i           : in  std_logic_vector(8*NB_GPIO-1 downto 0)
@@ -355,5 +365,19 @@ begin  -- architecture rtl
     ,sbi_ini_i             => target_inis(TARGET_SPINLOCK)
     ,sbi_tgt_o             => target_tgts(TARGET_SPINLOCK)
     );
+
+  -----------------------------------------------------------------------------
+  -- Links : wires between the opposite faces. The clusters on each side are
+  -- neighbors, as if this one was not there
+  -----------------------------------------------------------------------------
+  link_tx_ini_o(BEDLAM_SOUTH) <= link_rx_ini_i(BEDLAM_NORTH);
+  link_tx_ini_o(BEDLAM_NORTH) <= link_rx_ini_i(BEDLAM_SOUTH);
+  link_tx_ini_o(BEDLAM_EAST ) <= link_rx_ini_i(BEDLAM_WEST );
+  link_tx_ini_o(BEDLAM_WEST ) <= link_rx_ini_i(BEDLAM_EAST );
+
+  link_rx_tgt_o(BEDLAM_NORTH) <= link_tx_tgt_i(BEDLAM_SOUTH);
+  link_rx_tgt_o(BEDLAM_SOUTH) <= link_tx_tgt_i(BEDLAM_NORTH);
+  link_rx_tgt_o(BEDLAM_WEST ) <= link_tx_tgt_i(BEDLAM_EAST );
+  link_rx_tgt_o(BEDLAM_EAST ) <= link_tx_tgt_i(BEDLAM_WEST );
 
 end architecture rtl;

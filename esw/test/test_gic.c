@@ -6,8 +6,8 @@
 // Author     : mrosiere
 //-----------------------------------------------------------------------------
 // Description:
-// Every hart receives the same lines. Hart h unmasks the lines h and 6, the
-// testbench pulses the lines 0 to NB_HART-1, then 6.
+// Every hart receives the same lines. Hart h unmasks the lines h and 5, the
+// testbench pulses the lines 0 to NB_HART-1, then 5.
 // Report after each interrupt : lines served (bits 7:0), number of interrupts
 // (bits 15:8)
 //-----------------------------------------------------------------------------
@@ -21,7 +21,7 @@
 #include "gic.h"
 #include "test.h"
 
-#define LAST_MSK 0x40
+#define LAST_MSK 0x20
 
 volatile uint8_t its_served[NB_HART];
 volatile uint8_t its_nb    [NB_HART];

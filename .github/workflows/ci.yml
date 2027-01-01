@@ -47,6 +47,11 @@ jobs:
     with:
       name: sim_compute_2h_gic
 
+  sim_compute_2h_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_link
+
   sim_compute_2h_openocd_breakpoint:
     uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
     with:
@@ -122,6 +127,11 @@ jobs:
     with:
       name: sim_compute_4h_gic
 
+  sim_compute_4h_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_link
+
   sim_compute_4h_openocd_breakpoint:
     uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
     with:
@@ -177,6 +187,11 @@ jobs:
     with:
       name: sim_connectivity_i2c
 
+  sim_connectivity_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_link
+
   sim_connectivity_map:
     uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
     with:
@@ -211,6 +226,11 @@ jobs:
     uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
     with:
       name: sim_connectivity_uart
+
+  sim_mesh_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_mesh_link
 
   lint_ghdl:
     uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
@@ -248,7 +268,7 @@ jobs:
       name: lint_ghdl_synth_connectivity
 
   badges:
-    needs: [sim_compute_1h_boot, sim_compute_2h_boot, sim_compute_2h_debug_bus, sim_compute_2h_debug_bus_reset, sim_compute_2h_debug_halt, sim_compute_2h_debug_reset, sim_compute_2h_ext, sim_compute_2h_gic, sim_compute_2h_openocd_breakpoint, sim_compute_2h_openocd_bus, sim_compute_2h_openocd_ram, sim_compute_2h_openocd_reset, sim_compute_2h_openocd_step, sim_compute_2h_ram, sim_compute_2h_stack, sim_compute_2h_swirq, sim_compute_4h_boot, sim_compute_4h_debug_bus, sim_compute_4h_debug_bus_reset, sim_compute_4h_debug_halt, sim_compute_4h_debug_reset, sim_compute_4h_ext, sim_compute_4h_gic, sim_compute_4h_openocd_breakpoint, sim_compute_4h_openocd_bus, sim_compute_4h_openocd_ram, sim_compute_4h_openocd_reset, sim_compute_4h_openocd_step, sim_compute_4h_ram, sim_compute_4h_stack, sim_compute_4h_swirq, sim_connectivity_crc, sim_connectivity_gpio, sim_connectivity_i2c, sim_connectivity_map, sim_connectivity_pwm, sim_connectivity_reset, sim_connectivity_spi, sim_connectivity_spinlock, sim_connectivity_timer, sim_connectivity_uart, lint_ghdl, lint_ghdl_connectivity, lint_ghdl_synth_compute_1h, lint_ghdl_synth_compute_2h, lint_ghdl_synth_compute_4h, lint_ghdl_synth_compute_4h_debug, lint_ghdl_synth_connectivity]
+    needs: [sim_compute_1h_boot, sim_compute_2h_boot, sim_compute_2h_debug_bus, sim_compute_2h_debug_bus_reset, sim_compute_2h_debug_halt, sim_compute_2h_debug_reset, sim_compute_2h_ext, sim_compute_2h_gic, sim_compute_2h_link, sim_compute_2h_openocd_breakpoint, sim_compute_2h_openocd_bus, sim_compute_2h_openocd_ram, sim_compute_2h_openocd_reset, sim_compute_2h_openocd_step, sim_compute_2h_ram, sim_compute_2h_stack, sim_compute_2h_swirq, sim_compute_4h_boot, sim_compute_4h_debug_bus, sim_compute_4h_debug_bus_reset, sim_compute_4h_debug_halt, sim_compute_4h_debug_reset, sim_compute_4h_ext, sim_compute_4h_gic, sim_compute_4h_link, sim_compute_4h_openocd_breakpoint, sim_compute_4h_openocd_bus, sim_compute_4h_openocd_ram, sim_compute_4h_openocd_reset, sim_compute_4h_openocd_step, sim_compute_4h_ram, sim_compute_4h_stack, sim_compute_4h_swirq, sim_connectivity_crc, sim_connectivity_gpio, sim_connectivity_i2c, sim_connectivity_link, sim_connectivity_map, sim_connectivity_pwm, sim_connectivity_reset, sim_connectivity_spi, sim_connectivity_spinlock, sim_connectivity_timer, sim_connectivity_uart, sim_mesh_link, lint_ghdl, lint_ghdl_connectivity, lint_ghdl_synth_compute_1h, lint_ghdl_synth_compute_2h, lint_ghdl_synth_compute_4h, lint_ghdl_synth_compute_4h_debug, lint_ghdl_synth_connectivity]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write

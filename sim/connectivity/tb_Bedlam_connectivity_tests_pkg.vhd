@@ -45,7 +45,7 @@ use     work.tb_Bedlam_connectivity_pkg.all;
 
 package tb_Bedlam_connectivity_tests_pkg is
 
-  constant C_TESTS : string := "map,reset,gpio,uart,spi,i2c,timer,pwm,crc,spinlock";
+  constant C_TESTS : string := "map,reset,gpio,uart,spi,i2c,timer,pwm,crc,spinlock,link";
 
   -- Run the scenario name
   procedure run_test
@@ -57,6 +57,10 @@ package tb_Bedlam_connectivity_tests_pkg is
     ;signal   pins_i   : out   pins_i_t
     ;signal   pins_o   : in    pins_o_t
     ;signal   i2c_if   : inout t_i2c_if
+    ;signal   link_tx_ini : in  bedlam_link_inis_t
+    ;signal   link_tx_tgt : out bedlam_link_tgts_t
+    ;signal   link_rx_ini : out bedlam_link_inis_t
+    ;signal   link_rx_tgt : in  bedlam_link_tgts_t
     );
 
 end package tb_Bedlam_connectivity_tests_pkg;
@@ -436,6 +440,46 @@ package body tb_Bedlam_connectivity_tests_pkg is
   end procedure test_spinlock;
 
   -----------------------------------------------------------------------------
+  -- link : each face goes through to the opposite one, and only to it
+  -----------------------------------------------------------------------------
+  procedure test_link
+    (signal   link_tx_ini : in  bedlam_link_inis_t
+    ;signal   link_tx_tgt : out bedlam_link_tgts_t
+    ;signal   link_rx_ini : out bedlam_link_inis_t
+    ;signal   link_rx_tgt : in  bedlam_link_tgts_t
+    ) is
+    type     faces_t is array (0 to BEDLAM_NB_FACE-1) of natural;
+    variable opposite     : faces_t;
+  begin
+    opposite(BEDLAM_NORTH) := BEDLAM_SOUTH;
+    opposite(BEDLAM_SOUTH) := BEDLAM_NORTH;
+    opposite(BEDLAM_WEST ) := BEDLAM_EAST;
+    opposite(BEDLAM_EAST ) := BEDLAM_WEST;
+
+    for f in link_rx_ini'range loop
+      link_rx_ini(f).tdata <= to_byte(16#C0# + f);
+    end loop;
+
+    -- One sender, then one receiver
+    for f in link_rx_ini'range loop
+      link_rx_ini(f).tvalid <= '1';
+      wait for C_CLK_PERIOD;
+      for o in link_tx_ini'range loop
+        check_value(link_tx_ini(o).tdata, to_byte(16#C0# + opposite(o)), error, "Link : tdata on face " & to_string(o), C_TB_SCOPE);
+        check_value(link_tx_ini(o).tvalid = '1', o = opposite(f), error, "Link : tvalid on face " & to_string(o) & ", sender on face " & to_string(f), C_TB_SCOPE);
+      end loop;
+      link_rx_ini(f).tvalid <= '0';
+
+      link_tx_tgt(f).tready <= '1';
+      wait for C_CLK_PERIOD;
+      for o in link_rx_tgt'range loop
+        check_value(link_rx_tgt(o).tready = '1', o = opposite(f), error, "Link : tready on face " & to_string(o) & ", receiver on face " & to_string(f), C_TB_SCOPE);
+      end loop;
+      link_tx_tgt(f).tready <= '0';
+    end loop;
+  end procedure test_link;
+
+  -----------------------------------------------------------------------------
   procedure run_test
     (constant name     : in    string
     ;signal   clk      : in    std_logic
@@ -445,6 +489,10 @@ package body tb_Bedlam_connectivity_tests_pkg is
     ;signal   pins_i   : out   pins_i_t
     ;signal   pins_o   : in    pins_o_t
     ;signal   i2c_if   : inout t_i2c_if
+    ;signal   link_tx_ini : in  bedlam_link_inis_t
+    ;signal   link_tx_tgt : out bedlam_link_tgts_t
+    ;signal   link_rx_ini : out bedlam_link_inis_t
+    ;signal   link_rx_tgt : in  bedlam_link_tgts_t
     ) is
   begin
     if    name = "map"      then test_map     (clk,              sbi_if);
@@ -457,6 +505,7 @@ package body tb_Bedlam_connectivity_tests_pkg is
     elsif name = "pwm"      then test_pwm     (clk,              sbi_if,         pins_o);
     elsif name = "crc"      then test_crc     (clk,              sbi_if);
     elsif name = "spinlock" then test_spinlock(clk,              sbi_if);
+    elsif name = "link"     then test_link    (link_tx_ini, link_tx_tgt, link_rx_ini, link_rx_tgt);
     else
       alert(TB_FAILURE, "Unknown scenario " & name & " (" & C_TESTS & ")", C_TB_SCOPE);
     end if;

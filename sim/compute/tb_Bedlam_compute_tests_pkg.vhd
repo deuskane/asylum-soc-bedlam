@@ -37,7 +37,7 @@ use     work.tb_Bedlam_compute_debug_pkg.all;
 
 package tb_Bedlam_compute_tests_pkg is
 
-  constant C_TESTS : string := "boot,stack,ram,ext,gic,swirq,debug_halt,debug_reset,debug_bus,debug_bus_reset";
+  constant C_TESTS : string := "boot,stack,ram,ext,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset";
 
   -- Run the scenario name
   procedure run_test
@@ -105,7 +105,7 @@ package body tb_Bedlam_compute_tests_pkg is
 
   -----------------------------------------------------------------------------
   -- gic : pulse of one cycle on the lines 0 to nb_hart-1, only the hart that
-  -- unmasks the line serves it. Then line 6, unmasked by every hart
+  -- unmasks the line serves it. Then line 5, unmasked by every hart
   -----------------------------------------------------------------------------
   procedure test_gic
     (constant nb_hart    : in    positive
@@ -113,7 +113,7 @@ package body tb_Bedlam_compute_tests_pkg is
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
     ) is
-    constant C_LAST      : natural := 6;
+    constant C_LAST      : natural := 5;
     constant C_LATENCY   : time    := 50 us; -- More than the handlers of all the harts
 
     procedure pulse(constant line : in natural) is
@@ -185,6 +185,7 @@ package body tb_Bedlam_compute_tests_pkg is
     elsif string_eq(name, "ext"        ) then test_ext     (nb_hart, ext);
     elsif string_eq(name, "gic"        ) then test_gic     (nb_hart, clk, its, ext);
     elsif string_eq(name, "swirq"      ) then test_swirq   (nb_hart, ext);
+    elsif string_eq(name, "link"       ) then check_verdict(nb_hart, C_PASS, ext);
     elsif string_eq(name, "debug_halt" ) then test_debug_halt (cluster_id, nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_reset") then test_debug_reset(nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_bus"  ) then test_debug_bus  (nb_hart, ext, jtag_if);

@@ -24,9 +24,13 @@ CAPI=2:
 #                               OpenOCD + GDB co-simulation
 # 2027-01-01  0.3.0    mrosiere Connectivity cluster (Bedlam_connectivity) : GPIO,
 #                               UART, SPI, I2C, timer, PWM, CRC and spinlock
+# 2027-01-01  0.4.0    mrosiere Links between the clusters : one mailbox per face in
+#                               Bedlam_compute, wires between the opposite faces in
+#                               Bedlam_connectivity. its_i of Bedlam_compute : 6
+#                               lines (was 7), the line 6 of the GIC is the links
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.3.0
+name        : asylum:soc:Bedlam:0.4.0
 description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
@@ -78,6 +82,7 @@ filesets:
       - ">=asylum:component:PWM:1.0.0"
       - ">=asylum:component:crc:1.2.0"
       - ">=asylum:system:spinlock:1.0.2"
+      - ">=asylum:system:mailbox:1.2.0"       # sbi_mailbox_axis
 
   #---------------------------------------
   sim_compute:
@@ -99,6 +104,15 @@ filesets:
       - sim/connectivity/tb_Bedlam_connectivity_pkg.vhd
       - sim/connectivity/tb_Bedlam_connectivity_tests_pkg.vhd
       - sim/connectivity/tb_Bedlam_connectivity.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+
+  #---------------------------------------
+  sim_mesh:
+  #---------------------------------------
+    files        :
+      - sim/mesh/tb_Bedlam_mesh.vhd
     file_type    : vhdlSource-2008
     depend       :
       - bitvis:verification:uvvm
@@ -275,6 +289,14 @@ targets:
     parameters      : [TEST=swirq, NB_HART=2]
 
   #---------------------------------------
+  sim_compute_2h_link :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
+    generate        : [gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=link, NB_HART=2]
+
+  #---------------------------------------
   sim_compute_4h_boot :
   #---------------------------------------
     << : *sim_compute
@@ -321,6 +343,14 @@ targets:
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
     generate        : [gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=swirq, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_link :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - mailbox of each face, interrupt of the links
+    generate        : [gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=link, NB_HART=4]
 
   #---------------------------------------
   sim_compute_2h_debug_halt :
@@ -571,6 +601,30 @@ targets:
     << : *sim_connectivity
     description     : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
     parameters      : [TEST=spinlock]
+
+  #---------------------------------------
+  sim_connectivity_link :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - each face goes through to the opposite one
+    parameters      : [TEST=link]
+
+  #---------------------------------------
+  # tb_Bedlam_mesh : a connectivity cluster and four compute clusters, one
+  # program for all
+  #---------------------------------------
+  sim_mesh_link :
+  #---------------------------------------
+    << : *default
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
+    filesets_append : [sim_mesh]
+    toplevel        : tb_Bedlam_mesh
+    generate        : [gen_esw : {file : esw/test/test_mesh.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : []
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
 
 #=========================================
 scripts:

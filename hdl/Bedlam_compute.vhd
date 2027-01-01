@@ -11,6 +11,8 @@
 --              a hart writes 1 in the register of another one to interrupt it.
 --              One interconnect, one access at a time. An access outside the
 --              cluster leaves through sbi_ini_o.
+--              A mailbox per face (north, south, west, east) : bytes to and
+--              from the neighbor cluster, through AXI-Streams.
 --              With DEBUG_ENABLE, one debug unit (one JTAG TAP) for all the
 --              harts : hart h of the debugger is hart h of the cluster. It is
 --              also a master of the interconnect : the debugger accesses the
@@ -22,6 +24,8 @@
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-01  1.1      mrosiere Debug unit of the cluster (DEBUG_ENABLE)
+-- 2027-01-01  1.2      mrosiere Links with the neighbors : one mailbox per face, line 6
+--                               of the GIC
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -41,6 +45,8 @@ use     asylum.jtag_pkg.all;
 use     asylum.WardRV_pkg.all;
 use     asylum.WardRV_debug_pkg.all;
 use     asylum.ROM_compute_pkg.all;
+use     asylum.mailbox_pkg.all;
+use     asylum.mailbox_axis_csr_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 entity Bedlam_compute is
@@ -48,6 +54,7 @@ entity Bedlam_compute is
     (CLUSTER_ID       : natural range 0 to 255 := 0     -- mhartid = CLUSTER_ID * 256 + index of the hart in the cluster
     ;NB_HART          : positive               := 2     -- Number of harts
     ;RAM_DEPTH        : positive               := 1024  -- Size of the RAM in bytes, a power of 2
+    ;LINK_DEPTH       : positive               := 4     -- Depth of the FIFOs of the links, a power of 2
     ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
     ;NB_TRIGGERS      : natural                := 2     -- Hardware breakpoints of each hart (DEBUG_ENABLE)
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
@@ -64,6 +71,13 @@ entity Bedlam_compute is
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_i        : in  sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
 
+    -- Links with the neighbors, one per face (BEDLAM_NORTH, ...). A face
+    -- without neighbor stays open
+    ;link_tx_ini_o    : out bedlam_link_inis_t
+    ;link_tx_tgt_i    : in  bedlam_link_tgts_t := (others => BEDLAM_LINK_TGT_NULL)
+    ;link_rx_ini_i    : in  bedlam_link_inis_t := (others => BEDLAM_LINK_INI_NULL)
+    ;link_rx_tgt_o    : out bedlam_link_tgts_t
+
     -- JTAG pins of the debug unit, without TRST*. TDO = TDI without DEBUG_ENABLE
     ;jtag_ini_i       : in  jtag_ini_t := JTAG_INI_NULL
     ;jtag_tgt_o       : out jtag_tgt_t
@@ -73,12 +87,13 @@ end entity Bedlam_compute;
 architecture rtl of Bedlam_compute is
 
   -- Targets of the interconnect : GIC of each hart, software interrupt of
-  -- each hart, RAM, and last the outside (every other address)
+  -- each hart, mailbox of each face, RAM, and last the outside (every other address)
   constant TARGET_GIC            : natural  := 0;
   constant TARGET_SWIRQ          : natural  := NB_HART;
-  constant TARGET_RAM            : natural  := 2*NB_HART;
-  constant TARGET_EXT            : natural  := 2*NB_HART+1;
-  constant NB_TARGET             : positive := 2*NB_HART+2;
+  constant TARGET_LINK           : natural  := 2*NB_HART;
+  constant TARGET_RAM            : natural  := 2*NB_HART+BEDLAM_NB_FACE;
+  constant TARGET_EXT            : natural  := TARGET_RAM+1;
+  constant NB_TARGET             : positive := TARGET_EXT+1;
 
   function target_id return sbi_addrs_t is
     variable hart_ba : unsigned(BEDLAM_ADDR_WIDTH-1 downto 0);
@@ -88,6 +103,9 @@ architecture rtl of Bedlam_compute is
       hart_ba              := unsigned(BEDLAM_HART_BA) + h * 2**BEDLAM_HART_ADDR_WIDTH;
       ba(TARGET_GIC  +h)   := std_logic_vector(hart_ba + BEDLAM_HART_GIC);
       ba(TARGET_SWIRQ+h)   := std_logic_vector(hart_ba + BEDLAM_HART_SWIRQ);
+    end loop;
+    for f in 0 to BEDLAM_NB_FACE-1 loop
+      ba(TARGET_LINK +f)   := std_logic_vector(unsigned(BEDLAM_LINK_BA) + f * 2**BEDLAM_LINK_ADDR_WIDTH);
     end loop;
     ba(TARGET_RAM)         := BEDLAM_RAM_BA;
     ba(TARGET_EXT)         := (others => '0');
@@ -100,6 +118,9 @@ architecture rtl of Bedlam_compute is
     for h in 0 to NB_HART-1 loop
       width(TARGET_GIC  +h) := GIC_ADDR_WIDTH;
       width(TARGET_SWIRQ+h) := GPIO_ADDR_WIDTH;
+    end loop;
+    for f in 0 to BEDLAM_NB_FACE-1 loop
+      width(TARGET_LINK +f) := MAILBOX_AXIS_ADDR_WIDTH;
     end loop;
     width(TARGET_RAM)       := log2(RAM_DEPTH);
     width(TARGET_EXT)       := BEDLAM_ADDR_WIDTH;
@@ -119,6 +140,9 @@ architecture rtl of Bedlam_compute is
   signal   target_inis           : sbi_inis_t(NB_TARGET-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                                                     wdata(SBI_DATA_WIDTH   -1 downto 0));
   signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
+
+  -- Mailboxes of the faces : nothing to read
+  signal   link_empty            : std_logic_vector(0 to BEDLAM_NB_FACE-1);
 
   -- Reset of the cluster, without its debug unit
   signal   ndmreset              : std_logic; -- Request of the debugger
@@ -141,7 +165,7 @@ begin  -- architecture rtl
 
     -- Interrupts
     signal swirq                 : std_logic_vector(0 downto 0);
-    signal its                   : std_logic_vector(BEDLAM_COMPUTE_NB_ITS downto 0);
+    signal its                   : std_logic_vector(BEDLAM_GIC_SWIRQ downto 0);
     signal itm                   : std_logic;
   begin
 
@@ -181,10 +205,11 @@ begin  -- architecture rtl
       );
 
     ---------------------------------------------------------------------------
-    -- Interrupt controller : the inputs of the cluster and the software
-    -- interrupt of this hart
+    -- Interrupt controller : the inputs of the cluster, the links and the
+    -- software interrupt of this hart
     ---------------------------------------------------------------------------
     its(BEDLAM_COMPUTE_NB_ITS-1 downto 0) <= its_i;
+    its(BEDLAM_GIC_LINK)                  <= nand link_empty;
     its(BEDLAM_GIC_SWIRQ)                 <= swirq(0);
 
     ins_GIC : sbi_GIC
@@ -268,6 +293,35 @@ begin  -- architecture rtl
     ,sbi_ini_i         => target_inis(TARGET_RAM)
     ,sbi_tgt_o         => target_tgts(TARGET_RAM)
     );
+
+  -----------------------------------------------------------------------------
+  -- Links : one mailbox per face. Accesses without wait : a neighbor that does
+  -- not read cannot stop the bus
+  -----------------------------------------------------------------------------
+  gen_link : for f in 0 to BEDLAM_NB_FACE-1 generate
+    ins_link : sbi_mailbox_axis
+      generic map
+      (NAME              => "LINK" & integer'image(f)
+      ,DEPTH_TX          => LINK_DEPTH
+      ,DEPTH_RX          => LINK_DEPTH
+      ,BLOCKING_READ     => false
+      ,BLOCKING_WRITE    => false
+      )
+      port map
+      (clk_i             => clk_i
+      ,arst_b_i          => sys_arst_b
+      ,sbi_ini_i         => target_inis(TARGET_LINK+f)
+      ,sbi_tgt_o         => target_tgts(TARGET_LINK+f)
+      ,m_axis_tdata_o    => link_tx_ini_o(f).tdata
+      ,m_axis_tvalid_o   => link_tx_ini_o(f).tvalid
+      ,m_axis_tready_i   => link_tx_tgt_i(f).tready
+      ,s_axis_tdata_i    => link_rx_ini_i(f).tdata
+      ,s_axis_tvalid_i   => link_rx_ini_i(f).tvalid
+      ,s_axis_tready_o   => link_rx_tgt_o(f).tready
+      ,fifo_empty_o      => link_empty(f)
+      ,fifo_full_o       => open
+      );
+  end generate gen_link;
 
   -----------------------------------------------------------------------------
   -- Debug unit : one for all the harts

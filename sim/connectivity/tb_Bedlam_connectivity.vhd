@@ -68,6 +68,11 @@ architecture sim of tb_Bedlam_connectivity is
   signal   spi_io_o     : std_logic_vector(8-1 downto 0);
   signal   spi_io_oe    : std_logic_vector(8-1 downto 0);
 
+  signal   link_tx_ini  : bedlam_link_inis_t;
+  signal   link_tx_tgt  : bedlam_link_tgts_t := (others => BEDLAM_LINK_TGT_NULL);
+  signal   link_rx_ini  : bedlam_link_inis_t := (others => BEDLAM_LINK_INI_NULL);
+  signal   link_rx_tgt  : bedlam_link_tgts_t;
+
   signal   i2c_if       : t_i2c_if  := (scl => 'Z', sda => 'Z');
   signal   i2c_scl_i    : std_logic;
   signal   i2c_scl_o    : std_logic;
@@ -96,6 +101,10 @@ begin
     ,sbi_ini_i        => sbi_ini
     ,sbi_tgt_o        => sbi_tgt
     ,its_o            => its
+    ,link_tx_ini_o    => link_tx_ini
+    ,link_tx_tgt_i    => link_tx_tgt
+    ,link_rx_ini_i    => link_rx_ini
+    ,link_rx_tgt_o    => link_rx_tgt
     ,gpio_i           => pins_i.gpio
     ,gpio_o           => pins_o.gpio
     ,gpio_oe_o        => pins_o.gpio_oe
@@ -172,7 +181,7 @@ begin
     i2c_if <= init_i2c_if_signals(VOID);
     do_reset(clk, arst_b);
 
-    run_test(TEST, clk, arst_b, its, sbi_if, pins_i, pins_o, i2c_if);
+    run_test(TEST, clk, arst_b, its, sbi_if, pins_i, pins_o, i2c_if, link_tx_ini, link_tx_tgt, link_rx_ini, link_rx_tgt);
 
     report_alert_counters(FINAL);
     std.env.stop;

@@ -42,13 +42,18 @@ package Bedlam_pkg is
   constant BEDLAM_HART_GIC             : natural       := 16#0#; -- Offset in the block : interrupt controller
   constant BEDLAM_HART_SWIRQ           : natural       := 16#4#; -- Offset in the block : software interrupt
 
+  -- Mailbox of face f : BEDLAM_LINK_BA + f * 2**BEDLAM_LINK_ADDR_WIDTH
+  constant BEDLAM_LINK_BA              : bedlam_addr_t := x"02010000";
+  constant BEDLAM_LINK_ADDR_WIDTH      : positive      := 4;
+
   -- RAM shared by the harts of the cluster
   constant BEDLAM_RAM_BA               : bedlam_addr_t := x"80000000";
 
   -----------------------------------------------------------------------------
   -- Lines of the GIC of each hart
   -----------------------------------------------------------------------------
-  constant BEDLAM_COMPUTE_NB_ITS       : positive := 7; -- Lines 6:0 : inputs of the cluster, the same for every hart
+  constant BEDLAM_COMPUTE_NB_ITS       : positive := 6; -- Lines 5:0 : inputs of the cluster, the same for every hart
+  constant BEDLAM_GIC_LINK             : natural  := 6; -- Line  6   : a byte waits in the mailbox of a face, the same for every hart
   constant BEDLAM_GIC_SWIRQ            : natural  := 7; -- Line  7   : software interrupt of the hart
 
   -----------------------------------------------------------------------------
@@ -75,12 +80,40 @@ package Bedlam_pkg is
   constant BEDLAM_IT_SPI               : natural  := 2;
   constant BEDLAM_IT_TIMER             : natural  := 3;
 
+  -----------------------------------------------------------------------------
+  -- Links : a cluster has four faces. On each face, an AXI-Stream goes to the
+  -- neighbor (tx) and another one comes from it (rx)
+  -- ini : from the sender, tgt : from the receiver
+  -----------------------------------------------------------------------------
+  constant BEDLAM_NB_FACE              : positive := 4;
+  constant BEDLAM_NORTH                : natural  := 0;
+  constant BEDLAM_SOUTH                : natural  := 1;
+  constant BEDLAM_WEST                 : natural  := 2;
+  constant BEDLAM_EAST                 : natural  := 3;
+
+  type     bedlam_link_ini_t is record
+    tdata                              : std_logic_vector(8-1 downto 0);
+    tvalid                             : std_logic;
+  end record bedlam_link_ini_t;
+
+  type     bedlam_link_tgt_t is record
+    tready                             : std_logic;
+  end record bedlam_link_tgt_t;
+
+  type     bedlam_link_inis_t is array (0 to BEDLAM_NB_FACE-1) of bedlam_link_ini_t;
+  type     bedlam_link_tgts_t is array (0 to BEDLAM_NB_FACE-1) of bedlam_link_tgt_t;
+
+  -- Inputs of a face without neighbor
+  constant BEDLAM_LINK_INI_NULL        : bedlam_link_ini_t := (tdata => (others => '0'), tvalid => '0');
+  constant BEDLAM_LINK_TGT_NULL        : bedlam_link_tgt_t := (tready => '0');
+
 -- [COMPONENT_INSERT][BEGIN]
 component Bedlam_compute is
   generic
     (CLUSTER_ID       : natural range 0 to 255 := 0     -- mhartid = CLUSTER_ID * 256 + index of the hart in the cluster
     ;NB_HART          : positive               := 2     -- Number of harts
     ;RAM_DEPTH        : positive               := 1024  -- Size of the RAM in bytes, a power of 2
+    ;LINK_DEPTH       : positive               := 4     -- Depth of the FIFOs of the links, a power of 2
     ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
     ;NB_TRIGGERS      : natural                := 2     -- Hardware breakpoints of each hart (DEBUG_ENABLE)
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
@@ -96,6 +129,13 @@ component Bedlam_compute is
     ;sbi_ini_o        : out sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_i        : in  sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
+
+    -- Links with the neighbors, one per face (BEDLAM_NORTH, ...). A face
+    -- without neighbor stays open
+    ;link_tx_ini_o    : out bedlam_link_inis_t
+    ;link_tx_tgt_i    : in  bedlam_link_tgts_t := (others => BEDLAM_LINK_TGT_NULL)
+    ;link_rx_ini_i    : in  bedlam_link_inis_t := (others => BEDLAM_LINK_INI_NULL)
+    ;link_rx_tgt_o    : out bedlam_link_tgts_t
 
     -- JTAG pins of the debug unit, without TRST*. TDO = TDI without DEBUG_ENABLE
     ;jtag_ini_i       : in  jtag_ini_t := JTAG_INI_NULL
@@ -121,6 +161,13 @@ component Bedlam_connectivity is
 
     -- Interrupts to the compute clusters (BEDLAM_IT_*), synchronous to clk_i
     ;its_o            : out std_logic_vector(BEDLAM_CONNECTIVITY_NB_ITS-1 downto 0)
+
+    -- Links of the compute clusters, one per face (BEDLAM_NORTH,
+    -- ...), that only go through
+    ;link_tx_ini_o    : out bedlam_link_inis_t
+    ;link_tx_tgt_i    : in  bedlam_link_tgts_t := (others => BEDLAM_LINK_TGT_NULL)
+    ;link_rx_ini_i    : in  bedlam_link_inis_t := (others => BEDLAM_LINK_INI_NULL)
+    ;link_rx_tgt_o    : out bedlam_link_tgts_t
 
     -- GPIO : bank b is 8*b+7 downto 8*b, inputs after reset
     ;gpio_i           : in  std_logic_vector(8*NB_GPIO-1 downto 0)

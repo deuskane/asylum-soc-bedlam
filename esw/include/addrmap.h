@@ -27,6 +27,10 @@
 #define HART_GIC            0x0         // Interrupt controller
 #define HART_SWIRQ          0x4         // Software interrupt
 
+// Mailbox of face f of the cluster : LINK_BASE + f * LINK_SIZE (link.h)
+#define LINK_BASE           0x02010000
+#define LINK_SIZE           0x10
+
 // RAM shared by the harts of the cluster : 0x80000000, placed by link.ld
 
 //--------------------------------------
@@ -37,7 +41,8 @@
 //--------------------------------------
 // Lines of the GIC of each hart
 //--------------------------------------
-#define GIC_ITS_MSK         0x7F        // Inputs of the cluster
+#define GIC_ITS_MSK         0x3F        // Inputs of the cluster
+#define GIC_LINK_MSK        0x40        // A byte waits in the mailbox of a face
 #define GIC_SWIRQ_MSK       0x80        // Software interrupt
 
 #endif

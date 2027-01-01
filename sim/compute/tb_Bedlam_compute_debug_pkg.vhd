@@ -59,7 +59,7 @@ package tb_Bedlam_compute_debug_pkg is
     );
 
   -- debug_bus_reset : an access of the debugger during the reset of the cluster
-  -- ends after it, the RAM has kept its content
+  -- ends after it, the RAM has kept its content, the links are empty
   procedure test_debug_bus_reset
     (signal   jtag_if    : inout t_jtag_if
     );
@@ -246,6 +246,12 @@ package body tb_Bedlam_compute_debug_pkg is
     return word_t(shift_left(to_unsigned(size/2, 32), 17)); -- 0, 1, 2
   end function sbaccess;
 
+  -- Register of the mailbox of a face : 0 fifo, 1 status
+  function link_addr(face : natural; offset : natural) return bedlam_addr_t is
+  begin
+    return bedlam_addr_t(unsigned(BEDLAM_LINK_BA) + face * 2**BEDLAM_LINK_ADDR_WIDTH + offset);
+  end function link_addr;
+
   procedure bus_write
     (constant size       : in    positive
     ;constant addr       : in    bedlam_addr_t
@@ -346,6 +352,13 @@ package body tb_Bedlam_compute_debug_pkg is
     dmi_write(DM_DMCONTROL , C_NOREQ, jtag_if);
     bus_write(4, ram_addr(0), x"76543210", jtag_if);
 
+    -- A byte in each mailbox : the testbench returns it (status : 1 when empty)
+    for f in 0 to BEDLAM_NB_FACE-1 loop
+      bus_check(1, link_addr(f, 1), x"00000001", "Link " & to_string(f) & " : empty", jtag_if);
+      bus_write(1, link_addr(f, 0), x"000000C3", jtag_if);
+      bus_check(1, link_addr(f, 1), x"00000000", "Link " & to_string(f) & " : a byte waits", jtag_if);
+    end loop;
+
     dmi_write(DM_DMCONTROL , C_NDMRESET, jtag_if);
     dmi_write(DM_SBCS      , sbaccess(4) or C_SBREAD, jtag_if);
     dmi_write(DM_SBADDRESS0, ram_addr(0), jtag_if);
@@ -354,6 +367,9 @@ package body tb_Bedlam_compute_debug_pkg is
     dmi_write(DM_DMCONTROL , C_NOREQ, jtag_if);
     dmi_check(DM_SBCS      , C_SBCS or sbaccess(4) or C_SBREAD, "sbcs : no error, the access has ended", jtag_if);
     dmi_check(DM_SBDATA0   , x"76543210", "The RAM has kept its content", jtag_if);
+    for f in 0 to BEDLAM_NB_FACE-1 loop
+      bus_check(1, link_addr(f, 1), x"00000001", "Link " & to_string(f) & " : empty after the reset", jtag_if);
+    end loop;
   end procedure test_debug_bus_reset;
 
 end package body tb_Bedlam_compute_debug_pkg;
