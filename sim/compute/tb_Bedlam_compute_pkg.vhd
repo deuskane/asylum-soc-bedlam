@@ -36,6 +36,12 @@ package tb_Bedlam_compute_pkg is
 
   constant C_MAX_HART    : positive := 8;
 
+  -- Place of the cluster on the grid
+  constant C_CLUSTER_X   : natural       := 5;
+  constant C_CLUSTER_Y   : natural       := 10;
+  constant C_CLUSTER_BA  : bedlam_addr_t := x"5A000000";
+  constant C_MHARTID     : word_t        := x"00005A00"; -- + h
+
   type     bytes_t is array (natural range <>) of byte_t;
   type     words_t is array (natural range <>) of word_t;
 
@@ -45,14 +51,14 @@ package tb_Bedlam_compute_pkg is
   constant C_READY       : byte_t := x"02";
 
   -- Base addresses of the results
-  constant C_VERDICT_BA  : bedlam_addr_t := x"10000000"; -- + h
-  constant C_REPORT_BA   : bedlam_addr_t := x"10000020"; -- + 4*h
+  constant C_VERDICT_BA  : bedlam_addr_t := x"FF000000"; -- + h
+  constant C_REPORT_BA   : bedlam_addr_t := x"FF000020"; -- + 4*h
 
   -- Scenario ext : address of each step (esw/test/test_ext.c)
   type     bedlam_addrs_t is array (natural range <>) of bedlam_addr_t;
   constant C_EXT_ADDR    : bedlam_addrs_t(1 to 9) :=
-    (x"00000000", x"01FFFFFF", x"02000002", x"02000100", x"20000000"
-    ,x"7FFFFFFF", x"80000400", x"A5A5A5A5", x"FFFFFFFF");
+    (x"00400000", x"50400000", x"0A400000", x"A5400000", x"FF200000"
+    ,x"00000000", x"FF7FFFFF", x"A52AAAAA", x"5B555555");
 
   -- What the harts wrote outside the cluster
   type     ext_t is record

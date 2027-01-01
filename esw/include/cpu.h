@@ -31,8 +31,8 @@
 //--------------------------------------
 // Hart
 //--------------------------------------
-// mhartid : index of the cluster (bits 15:8), index of the hart in its
-// cluster (bits 7:0)
+// mhartid, unique in the SoC : X (bits 15:12) and Y (bits 11:8) of the cluster,
+// index of the hart in its cluster (bits 7:0)
 static inline uint32_t cpu_mhartid(void)
 {
   uint32_t id;

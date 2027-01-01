@@ -9,13 +9,15 @@
 --              Each hart has its instruction ROM (the same program for all),
 --              its interrupt controller and its software interrupt register :
 --              a hart writes 1 in the register of another one to interrupt it.
---              One interconnect, one access at a time. An access outside the
+--              One local bus, one access at a time. An access to another
 --              cluster leaves through sbi_ini_o.
+--              The cluster is at CLUSTER_X, CLUSTER_Y on the grid : the harts
+--              read this place in two registers.
 --              A mailbox per face (north, south, west, east) : bytes to and
 --              from the neighbor cluster, through AXI-Streams.
 --              With DEBUG_ENABLE, one debug unit (one JTAG TAP) for all the
 --              harts : hart h of the debugger is hart h of the cluster. It is
---              also a master of the interconnect : the debugger accesses the
+--              also a master of the bus : the debugger accesses the
 --              bus without the harts, while they run.
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
@@ -26,6 +28,10 @@
 -- 2027-01-01  1.1      mrosiere Debug unit of the cluster (DEBUG_ENABLE)
 -- 2027-01-01  1.2      mrosiere Links with the neighbors : one mailbox per face, line 6
 --                               of the GIC
+-- 2027-01-01  1.3      mrosiere CLUSTER_X, CLUSTER_Y (was CLUSTER_ID) : place of the
+--                               cluster, in the addresses and in two registers.
+--                               The accesses to the other clusters do not use the
+--                               local bus
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -47,12 +53,14 @@ use     asylum.WardRV_debug_pkg.all;
 use     asylum.ROM_compute_pkg.all;
 use     asylum.mailbox_pkg.all;
 use     asylum.mailbox_axis_csr_pkg.all;
+use     asylum.cluster_id_csr_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 entity Bedlam_compute is
   generic
-    (CLUSTER_ID       : natural range 0 to 255 := 0     -- mhartid = CLUSTER_ID * 256 + index of the hart in the cluster
-    ;NB_HART          : positive               := 2     -- Number of harts
+    (CLUSTER_X        : natural range 0 to 15  := 0     -- Place on the grid : bits 31:28 of the addresses, 15:12 of mhartid
+    ;CLUSTER_Y        : natural range 0 to 15  := 0     -- Place on the grid : bits 27:24 of the addresses, 11:8  of mhartid
+    ;NB_HART          : positive               := 2     -- Number of harts, 256 at most
     ;RAM_DEPTH        : positive               := 1024  -- Size of the RAM in bytes, a power of 2
     ;LINK_DEPTH       : positive               := 4     -- Depth of the FIFOs of the links, a power of 2
     ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
@@ -86,31 +94,38 @@ end entity Bedlam_compute;
 
 architecture rtl of Bedlam_compute is
 
-  -- Targets of the interconnect : GIC of each hart, software interrupt of
-  -- each hart, mailbox of each face, RAM, and last the outside (every other address)
+  -- X and Y of the cluster, as in an address
+  constant CLUSTER_XY            : std_logic_vector(2*BEDLAM_XY_WIDTH-1 downto 0) := std_logic_vector(to_unsigned(CLUSTER_X, BEDLAM_XY_WIDTH)) &
+                                                                                     std_logic_vector(to_unsigned(CLUSTER_Y, BEDLAM_XY_WIDTH));
+
+  -- Targets of the local bus : GIC of each hart, software interrupt of each
+  -- hart, mailbox of each face, place of the cluster, RAM
   constant TARGET_GIC            : natural  := 0;
   constant TARGET_SWIRQ          : natural  := NB_HART;
   constant TARGET_LINK           : natural  := 2*NB_HART;
-  constant TARGET_RAM            : natural  := 2*NB_HART+BEDLAM_NB_FACE;
-  constant TARGET_EXT            : natural  := TARGET_RAM+1;
-  constant NB_TARGET             : positive := TARGET_EXT+1;
+  constant TARGET_ID             : natural  := 2*NB_HART+BEDLAM_NB_FACE;
+  constant TARGET_RAM            : natural  := TARGET_ID+1;
+  constant NB_TARGET             : positive := TARGET_RAM+1;
 
-  function target_id return sbi_addrs_t is
-    variable hart_ba : unsigned(BEDLAM_ADDR_WIDTH-1 downto 0);
-    variable ba      : sbi_addrs_t(NB_TARGET-1 downto 0)(BEDLAM_ADDR_WIDTH-1 downto 0);
+  function target_offset return sbi_addrs_t is
+    variable ba      : sbi_addrs_t(NB_TARGET-1 downto 0)(BEDLAM_OFFSET_WIDTH-1 downto 0);
+
+    function offset(value : natural) return std_logic_vector is
+    begin
+      return std_logic_vector(to_unsigned(value, BEDLAM_OFFSET_WIDTH));
+    end function offset;
   begin
     for h in 0 to NB_HART-1 loop
-      hart_ba              := unsigned(BEDLAM_HART_BA) + h * 2**BEDLAM_HART_ADDR_WIDTH;
-      ba(TARGET_GIC  +h)   := std_logic_vector(hart_ba + BEDLAM_HART_GIC);
-      ba(TARGET_SWIRQ+h)   := std_logic_vector(hart_ba + BEDLAM_HART_SWIRQ);
+      ba(TARGET_GIC  +h)   := offset(BEDLAM_HART_OFFSET + h * 2**BEDLAM_HART_ADDR_WIDTH + BEDLAM_HART_GIC);
+      ba(TARGET_SWIRQ+h)   := offset(BEDLAM_HART_OFFSET + h * 2**BEDLAM_HART_ADDR_WIDTH + BEDLAM_HART_SWIRQ);
     end loop;
     for f in 0 to BEDLAM_NB_FACE-1 loop
-      ba(TARGET_LINK +f)   := std_logic_vector(unsigned(BEDLAM_LINK_BA) + f * 2**BEDLAM_LINK_ADDR_WIDTH);
+      ba(TARGET_LINK +f)   := offset(BEDLAM_LINK_OFFSET + f * 2**BEDLAM_LINK_ADDR_WIDTH);
     end loop;
-    ba(TARGET_RAM)         := BEDLAM_RAM_BA;
-    ba(TARGET_EXT)         := (others => '0');
+    ba(TARGET_ID)          := offset(BEDLAM_ID_OFFSET);
+    ba(TARGET_RAM)         := offset(BEDLAM_RAM_OFFSET);
     return ba;
-  end function target_id;
+  end function target_offset;
 
   function target_addr_width return naturals_t is
     variable width   : naturals_t(NB_TARGET-1 downto 0);
@@ -122,24 +137,35 @@ architecture rtl of Bedlam_compute is
     for f in 0 to BEDLAM_NB_FACE-1 loop
       width(TARGET_LINK +f) := MAILBOX_AXIS_ADDR_WIDTH;
     end loop;
+    width(TARGET_ID)        := CLUSTER_ID_ADDR_WIDTH;
     width(TARGET_RAM)       := log2(RAM_DEPTH);
-    width(TARGET_EXT)       := BEDLAM_ADDR_WIDTH;
     return width;
   end function target_addr_width;
 
-  -- Masters of the interconnect : harts, and last the debug unit
+  -- Masters : harts, and last the debug unit
   constant MASTER_DEBUG          : natural  := NB_HART;
   constant NB_MASTER             : positive := NB_HART + boolean'pos(DEBUG_ENABLE);
 
-  -- Masters -> interconnect
-  signal   master_inis           : sbi_inis_t(NB_MASTER-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
-                                                                    wdata(SBI_DATA_WIDTH   -1 downto 0));
-  signal   master_tgts           : sbi_tgts_t(NB_MASTER-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   master_inis           : sbi_inis_t(NB_MASTER-1 downto 0)(addr (BEDLAM_ADDR_WIDTH  -1 downto 0),
+                                                                    wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   master_tgts           : sbi_tgts_t(NB_MASTER-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
 
-  -- Interconnect -> targets
-  signal   target_inis           : sbi_inis_t(NB_TARGET-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
-                                                                    wdata(SBI_DATA_WIDTH   -1 downto 0));
-  signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
+  -- Masters -> local bus
+  signal   local_inis            : sbi_inis_t(NB_MASTER-1 downto 0)(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
+                                                                    wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   local_tgts            : sbi_tgts_t(NB_MASTER-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
+
+  -- Masters -> other clusters
+  signal   out_inis              : sbi_inis_t(NB_MASTER-1 downto 0)(addr (BEDLAM_ADDR_WIDTH  -1 downto 0),
+                                                                    wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   out_tgts              : sbi_tgts_t(NB_MASTER-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
+
+  -- Local bus -> targets
+  signal   target_inis           : sbi_inis_t(NB_TARGET-1 downto 0)(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
+                                                                    wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
+
+  signal   id                    : cluster_id_hw2sw_t;
 
   -- Mailboxes of the faces : nothing to read
   signal   link_empty            : std_logic_vector(0 to BEDLAM_NB_FACE-1);
@@ -174,7 +200,7 @@ begin  -- architecture rtl
     ---------------------------------------------------------------------------
     ins_hart : entity asylum.sbi_WardRV_fsm
       generic map
-      (HARTID            => std_logic_vector(to_unsigned(CLUSTER_ID * 256 + h, 32))
+      (HARTID            => x"0000" & CLUSTER_XY & std_logic_vector(to_unsigned(h, 8))
       ,IADDR_WIDTH       => ROM_compute_ADDR_WIDTH
       ,IADDR_ALIGN_BITS  => 2 -- iaddr_o counts words of 32 bits
       ,DEBUG_ENABLE      => DEBUG_ENABLE
@@ -250,8 +276,35 @@ begin  -- architecture rtl
   end generate gen_hart;
 
   -----------------------------------------------------------------------------
-  -- Interconnect. Round-robin : every master gets its turn, whatever the
-  -- accesses of the others
+  -- An access goes to the local bus or to the other clusters
+  -----------------------------------------------------------------------------
+  gen_master : for m in 0 to NB_MASTER-1 generate
+    signal is_local              : std_logic;
+  begin
+    is_local            <= '1' when master_inis(m).addr(BEDLAM_LOCAL) = '1' or
+                                    master_inis(m).addr(BEDLAM_ADDR_WIDTH-1 downto BEDLAM_ADDR_WIDTH-CLUSTER_XY'length) = CLUSTER_XY else
+                           '0';
+
+    local_inis(m).cs    <= master_inis(m).cs and is_local;
+    local_inis(m).re    <= master_inis(m).re;
+    local_inis(m).we    <= master_inis(m).we;
+    local_inis(m).addr  <= master_inis(m).addr(BEDLAM_OFFSET_WIDTH-1 downto 0);
+    local_inis(m).wdata <= master_inis(m).wdata;
+
+    out_inis(m).cs      <= master_inis(m).cs and not is_local;
+    out_inis(m).re      <= master_inis(m).re;
+    out_inis(m).we      <= master_inis(m).we;
+    out_inis(m).addr    <= master_inis(m).addr;
+    out_inis(m).wdata   <= master_inis(m).wdata;
+
+    master_tgts(m)      <= local_tgts(m) when is_local = '1' else
+                           out_tgts  (m);
+  end generate gen_master;
+
+  -----------------------------------------------------------------------------
+  -- Local bus. Round-robin : every master gets its turn, whatever the accesses
+  -- of the others. Its internal default slave answers the offsets without
+  -- target (reads 0)
   -----------------------------------------------------------------------------
   ins_icn : sbi_icn
     generic map
@@ -260,23 +313,59 @@ begin  -- architecture rtl
     ,MASTER_SEL             => "roundrobin"
     ,NB_TARGET              => NB_TARGET
     ,TARGET_SEL             => "or"
-    ,TARGET_ID              => target_id
+    ,TARGET_ID              => target_offset
     ,TARGET_ADDR_WIDTH      => target_addr_width
     ,TARGET_ADDR_ENCODING   => "binary"
-    ,INTERNAL_DEFAULT_SLAVE => false -- The last target answers every other address
+    ,INTERNAL_DEFAULT_SLAVE => true
     )
     port map
     (clk_i                  => clk_i
     ,cke_i                  => '1'
     ,arst_b_i               => sys_arst_b
-    ,sbi_inis_i             => master_inis
-    ,sbi_tgts_o             => master_tgts
+    ,sbi_inis_i             => local_inis
+    ,sbi_tgts_o             => local_tgts
     ,sbi_inis_o             => target_inis
     ,sbi_tgts_i             => target_tgts
     );
 
-  sbi_ini_o               <= target_inis(TARGET_EXT);
-  target_tgts(TARGET_EXT) <= sbi_tgt_i;
+  -----------------------------------------------------------------------------
+  -- To the other clusters, one access at a time. Not through the local bus : a
+  -- hart that waits for another cluster does not stop it
+  -----------------------------------------------------------------------------
+  ins_out : sbi_icn_mux_mst
+    generic map
+    (NAME                   => "OUT_COMPUTE"
+    ,NB_MASTER              => NB_MASTER
+    ,MASTER_SEL             => "roundrobin"
+    )
+    port map
+    (clk_i                  => clk_i
+    ,cke_i                  => '1'
+    ,arst_b_i               => sys_arst_b
+    ,sbi_inis_i             => out_inis
+    ,sbi_tgts_o             => out_tgts
+    ,sbi_ini_o              => sbi_ini_o
+    ,sbi_tgt_i              => sbi_tgt_i
+    );
+
+  -----------------------------------------------------------------------------
+  -- Place of the cluster on the grid
+  -----------------------------------------------------------------------------
+  ins_id : cluster_id_registers
+    generic map
+    (MODULE_NAME       => "ID"
+    )
+    port map
+    (clk_i             => clk_i
+    ,arst_b_i          => sys_arst_b
+    ,sbi_ini_i         => target_inis(TARGET_ID)
+    ,sbi_tgt_o         => target_tgts(TARGET_ID)
+    ,sw2hw_o           => open
+    ,hw2sw_i           => id
+    );
+
+  id.x <= (we => '0', value => CLUSTER_XY(2*BEDLAM_XY_WIDTH-1 downto BEDLAM_XY_WIDTH));
+  id.y <= (we => '0', value => CLUSTER_XY(  BEDLAM_XY_WIDTH-1 downto 0));
 
   -----------------------------------------------------------------------------
   -- RAM of the cluster
@@ -333,7 +422,7 @@ begin  -- architecture rtl
     ins_debug : entity asylum.WardRV_debug
       generic map
       (NB_HART           => NB_HART
-      ,IDCODE_VALUE      => x"1B0" & std_logic_vector(to_unsigned(CLUSTER_ID, 8)) & x"001"
+      ,IDCODE_VALUE      => x"1B0" & CLUSTER_XY & x"001"
       ,TRST_ENABLE       => false
       ,SBA_ENABLE        => true
       )

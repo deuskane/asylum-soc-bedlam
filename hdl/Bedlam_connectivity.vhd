@@ -19,6 +19,7 @@
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-01  1.1      mrosiere Links of the compute clusters : each face goes through to
 --                               the opposite one
+-- 2027-01-01  1.2      mrosiere Only the offset of the address is decoded
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -58,7 +59,8 @@ entity Bedlam_connectivity is
     (clk_i            : in  std_logic
     ;arst_b_i         : in  std_logic -- asynchronous reset
 
-    -- From the compute clusters : the address is an offset in the cluster
+    -- From the compute clusters. Every access is for this cluster : only the
+    -- offset of the address is decoded
     ;sbi_ini_i        : in  sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_o        : out sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
@@ -119,13 +121,13 @@ architecture rtl of Bedlam_connectivity is
   constant TARGET_GPIO           : natural  := 7;
   constant NB_TARGET             : positive := 7+NB_GPIO;
 
-  function offset(value : natural) return bedlam_addr_t is
+  function offset(value : natural) return std_logic_vector is
   begin
-    return std_logic_vector(to_unsigned(value, BEDLAM_ADDR_WIDTH));
+    return std_logic_vector(to_unsigned(value, BEDLAM_OFFSET_WIDTH));
   end function offset;
 
   function target_id return sbi_addrs_t is
-    variable ba      : sbi_addrs_t(NB_TARGET-1 downto 0)(BEDLAM_ADDR_WIDTH-1 downto 0);
+    variable ba      : sbi_addrs_t(NB_TARGET-1 downto 0)(BEDLAM_OFFSET_WIDTH-1 downto 0);
   begin
     ba(TARGET_UART)     := offset(BEDLAM_UART_OFFSET);
     ba(TARGET_SPI)      := offset(BEDLAM_SPI_OFFSET);
@@ -155,14 +157,14 @@ architecture rtl of Bedlam_connectivity is
   constant I2C_PRESCALER_RATIO   : std_logic_vector(8-1 downto 0) := std_logic_vector(to_unsigned(CLOCK_FREQ/400_000-1, 8));
 
   -- Interconnect <- compute clusters
-  signal   master_inis           : sbi_inis_t(0 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
-                                                          wdata(SBI_DATA_WIDTH   -1 downto 0));
-  signal   master_tgts           : sbi_tgts_t(0 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   master_inis           : sbi_inis_t(0 downto 0)(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
+                                                          wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   master_tgts           : sbi_tgts_t(0 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
 
   -- Interconnect -> peripherals
-  signal   target_inis           : sbi_inis_t(NB_TARGET-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
-                                                                    wdata(SBI_DATA_WIDTH   -1 downto 0));
-  signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH   -1 downto 0));
+  signal   target_inis           : sbi_inis_t(NB_TARGET-1 downto 0)(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
+                                                                    wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
 
   signal   gpio_its              : std_logic_vector(NB_GPIO-1 downto 0);
 
@@ -172,8 +174,12 @@ begin  -- architecture rtl
   -- Interconnect. An address without peripheral is answered by its internal
   -- default slave (reads 0) : a wrong address does not stop the bus
   -----------------------------------------------------------------------------
-  master_inis(0) <= sbi_ini_i;
-  sbi_tgt_o      <= master_tgts(0);
+  master_inis(0).cs    <= sbi_ini_i.cs;
+  master_inis(0).re    <= sbi_ini_i.re;
+  master_inis(0).we    <= sbi_ini_i.we;
+  master_inis(0).addr  <= sbi_ini_i.addr(BEDLAM_OFFSET_WIDTH-1 downto 0);
+  master_inis(0).wdata <= sbi_ini_i.wdata;
+  sbi_tgt_o            <= master_tgts(0);
 
   ins_icn : sbi_icn
     generic map

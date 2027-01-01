@@ -37,12 +37,11 @@ use     work.tb_Bedlam_compute_debug_pkg.all;
 
 package tb_Bedlam_compute_tests_pkg is
 
-  constant C_TESTS : string := "boot,stack,ram,ext,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset";
+  constant C_TESTS : string := "boot,stack,ram,ext,local,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset";
 
   -- Run the scenario name
   procedure run_test
     (constant name       : in    string
-    ;constant cluster_id : in    natural
     ;constant nb_hart    : in    positive
     ;constant ram_depth  : in    positive
     ;signal   clk        : in    std_logic
@@ -59,14 +58,13 @@ package body tb_Bedlam_compute_tests_pkg is
   -- boot : mhartid of each hart
   -----------------------------------------------------------------------------
   procedure test_boot
-    (constant cluster_id : in    natural
-    ;constant nb_hart    : in    positive
+    (constant nb_hart    : in    positive
     ;signal   ext        : in    ext_t
     ) is
   begin
     check_verdict(nb_hart, C_PASS, ext);
     for h in 0 to nb_hart-1 loop
-      check_value(ext.word(h), word_t(to_unsigned(cluster_id*256 + h, 32)), TB_ERROR, "mhartid of hart " & to_string(h), C_TB_SCOPE);
+      check_value(ext.word(h), word_t(unsigned(C_MHARTID) + h), TB_ERROR, "mhartid of hart " & to_string(h), C_TB_SCOPE);
     end loop;
   end procedure test_boot;
 
@@ -83,7 +81,7 @@ package body tb_Bedlam_compute_tests_pkg is
   begin
     check_verdict(nb_hart, C_PASS, ext);
     for h in 0 to nb_hart-1 loop
-      offset := unsigned(ext.word(h)) - unsigned(BEDLAM_RAM_BA);
+      offset := unsigned(ext.word(h)) - unsigned(BEDLAM_LOCAL_BA) - BEDLAM_RAM_OFFSET;
       check_value(offset >= ram_depth - (h+1)*C_STACK_SIZE and
                   offset <  ram_depth -  h   *C_STACK_SIZE, TB_ERROR, "Stack of hart " & to_string(h) & " at x" & to_hstring(ext.word(h)), C_TB_SCOPE);
     end loop;
@@ -170,7 +168,6 @@ package body tb_Bedlam_compute_tests_pkg is
   -----------------------------------------------------------------------------
   procedure run_test
     (constant name       : in    string
-    ;constant cluster_id : in    natural
     ;constant nb_hart    : in    positive
     ;constant ram_depth  : in    positive
     ;signal   clk        : in    std_logic
@@ -179,14 +176,15 @@ package body tb_Bedlam_compute_tests_pkg is
     ;signal   jtag_if    : inout t_jtag_if
     ) is
   begin
-    if    string_eq(name, "boot"       ) then test_boot    (cluster_id, nb_hart, ext);
+    if    string_eq(name, "boot"       ) then test_boot    (nb_hart, ext);
     elsif string_eq(name, "stack"      ) then test_stack   (nb_hart, ram_depth, ext);
     elsif string_eq(name, "ram"        ) then check_verdict(nb_hart, C_PASS, ext);
     elsif string_eq(name, "ext"        ) then test_ext     (nb_hart, ext);
+    elsif string_eq(name, "local"      ) then check_verdict(nb_hart, C_PASS, ext);
     elsif string_eq(name, "gic"        ) then test_gic     (nb_hart, clk, its, ext);
     elsif string_eq(name, "swirq"      ) then test_swirq   (nb_hart, ext);
     elsif string_eq(name, "link"       ) then check_verdict(nb_hart, C_PASS, ext);
-    elsif string_eq(name, "debug_halt" ) then test_debug_halt (cluster_id, nb_hart, ext, jtag_if);
+    elsif string_eq(name, "debug_halt" ) then test_debug_halt (nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_reset") then test_debug_reset(nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_bus"  ) then test_debug_bus  (nb_hart, ext, jtag_if);
     elsif string_eq(name, "debug_bus_reset") then test_debug_bus_reset(jtag_if);

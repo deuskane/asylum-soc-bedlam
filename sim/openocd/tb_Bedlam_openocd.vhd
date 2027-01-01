@@ -43,7 +43,8 @@ architecture sim of tb_Bedlam_openocd is
   constant C_TB_SCOPE   : string    := "TB_BEDLAM_OPENOCD";
   constant C_CLK_PERIOD : time      := 20 ns;
   constant C_TIMEOUT    : time      := 500 ms;
-  constant C_CLUSTER_ID : natural   := 16#5A#; -- bedlam.cfg, bedlam.py
+  constant C_CLUSTER_X  : natural   := 5;  -- bedlam.cfg, bedlam.py
+  constant C_CLUSTER_Y  : natural   := 10;
 
   signal   clk          : std_logic := '0';
   signal   clk_ena      : boolean   := true;
@@ -68,7 +69,8 @@ begin
   -----------------------------------------------------------------------------
   dut : Bedlam_compute
     generic map
-    (CLUSTER_ID       => C_CLUSTER_ID
+    (CLUSTER_X        => C_CLUSTER_X
+    ,CLUSTER_Y        => C_CLUSTER_Y
     ,NB_HART          => NB_HART
     ,DEBUG_ENABLE     => true
     ,SIM_RANDOM_INIT  => true

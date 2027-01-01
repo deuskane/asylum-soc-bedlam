@@ -112,12 +112,16 @@ package tb_Bedlam_connectivity_pkg is
     ,(BEDLAM_CRC_OFFSET + to_integer(CRC_CRC1),                    x"93", x"00")
     );
 
+  -- Only the offset is decoded : X and Y are 15 for the registers, 0 for the
+  -- addresses without peripheral
+  constant C_CLUSTER_BA  : bedlam_addr_t := x"FF000000";
+
   -- Addresses without peripheral. The last ones are registers if the high bits
   -- of the address are not decoded
   type     bedlam_addrs_t is array (natural range <>) of bedlam_addr_t;
   constant C_UNMAPPED    : bedlam_addrs_t :=
     (x"0000000D", x"00000019", x"00000029", x"00000034", x"00000049", x"00000054", x"00000064", x"00000072"
-    ,x"00000080", x"00000091", x"00000111", x"00001025", x"00020033", x"10000052", x"80000001");
+    ,x"00000080", x"00000091", x"00000111", x"00001025", x"00020033", x"00100052", x"00400001");
 
   -----------------------------------------------------------------------------
   -- Helpers
@@ -196,7 +200,7 @@ package body tb_Bedlam_connectivity_pkg is
 
   function to_addr(addr : natural) return bedlam_addr_t is
   begin
-    return bedlam_addr_t(to_unsigned(addr, BEDLAM_ADDR_WIDTH));
+    return C_CLUSTER_BA or bedlam_addr_t(to_unsigned(addr, BEDLAM_ADDR_WIDTH));
   end function to_addr;
 
   procedure do_reset

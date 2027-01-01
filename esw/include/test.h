@@ -7,8 +7,8 @@
 //-----------------------------------------------------------------------------
 // Description:
 // The results are bytes written outside the cluster, read by tb_Bedlam_compute :
-// * verdict of hart h : CONNECTIVITY + h
-// * report  of hart h : CONNECTIVITY + 0x20 + 4*h, one word, checked by the
+// * verdict of hart h : TEST_BASE + h
+// * report  of hart h : TEST_BASE + 0x20 + 4*h, one word, checked by the
 //   testbench
 //-----------------------------------------------------------------------------
 // Copyright (c) 2027
@@ -22,16 +22,19 @@
 #define _test_h_
 
 #include <stdint.h>
-#include "addrmap.h"
+#include "cluster.h"
 #include "cpu.h"
+
+// No cluster is there : the testbench
+#define TEST_BASE   CLUSTER_BASE(15,15)
 
 // Verdicts
 #define TEST_PASS   0x01
 #define TEST_READY  0x02        // Ready for the stimuli of the testbench
 #define TEST_FAIL   0x80        // + number of the failed check
 
-#define test_verdict(_DATA_)        PORT_WR(CONNECTIVITY,cpu_hart(),_DATA_)
-#define test_report(_WORD_)         ((volatile uint32_t*)(CONNECTIVITY+0x20))[cpu_hart()] = (_WORD_)
+#define test_verdict(_DATA_)        PORT_WR(TEST_BASE,cpu_hart(),_DATA_)
+#define test_report(_WORD_)         ((volatile uint32_t*)(TEST_BASE+0x20))[cpu_hart()] = (_WORD_)
 
 // test_check : the check _STEP_ fails when _COND_ is false, the hart stops
 // test_pass  : every check passed, the hart stops

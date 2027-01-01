@@ -7,7 +7,7 @@
 -------------------------------------------------------------------------------
 -- Description: Testbench of Bedlam_compute, one scenario (TEST) per run, with the
 --              program of the same name in the ROM (target sim_compute_*).
---              The RAM has a random content at the start, CLUSTER_ID is not 0
+--              The RAM has a random content at the start, its X and its Y are not 0
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
@@ -46,7 +46,6 @@ end entity tb_Bedlam_compute;
 
 architecture sim of tb_Bedlam_compute is
 
-  constant C_CLUSTER_ID : natural  := 16#5A#;
   constant C_RAM_DEPTH  : positive := 1024;
 
   signal   clk          : std_logic := '0';
@@ -79,7 +78,8 @@ begin
   -----------------------------------------------------------------------------
   dut : Bedlam_compute
     generic map
-    (CLUSTER_ID       => C_CLUSTER_ID
+    (CLUSTER_X        => C_CLUSTER_X
+    ,CLUSTER_Y        => C_CLUSTER_Y
     ,NB_HART          => NB_HART
     ,RAM_DEPTH        => C_RAM_DEPTH
     ,DEBUG_ENABLE     => DEBUG_ENABLE
@@ -142,7 +142,7 @@ begin
     wait until falling_edge(clk);
     arst_b <= '1';
 
-    run_test(TEST, C_CLUSTER_ID, NB_HART, C_RAM_DEPTH, clk, its, ext, jtag_if);
+    run_test(TEST, NB_HART, C_RAM_DEPTH, clk, its, ext, jtag_if);
 
     report_alert_counters(FINAL);
     std.env.stop;

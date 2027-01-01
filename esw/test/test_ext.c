@@ -1,5 +1,5 @@
 //-----------------------------------------------------------------------------
-// Title      : Test of the accesses outside the cluster
+// Title      : Test of the accesses to other clusters
 // Project    : Bedlam
 //-----------------------------------------------------------------------------
 // File       : test_ext.c
@@ -26,15 +26,18 @@
 
 void main(void)
 {
-  ext_check(1,0x00000000); // The ROM : only for the instructions
-  ext_check(2,0x01FFFFFF); // Before the block of hart 0
-  ext_check(3,0x02000002); // Between the GIC and the software interrupt of hart 0
-  ext_check(4,0x02000100); // After the block of the last hart
-  ext_check(5,0x20000000);
-  ext_check(6,0x7FFFFFFF); // Before the RAM
-  ext_check(7,0x80000400); // After  the RAM
-  ext_check(8,0xA5A5A5A5);
-  ext_check(9,0xFFFFFFFF);
+  // Offsets of targets, in other clusters : this one is at X = 5, Y = 10
+  ext_check(1,0x00400000); // Cluster 0, 0
+  ext_check(2,0x50400000); // Same X
+  ext_check(3,0x0A400000); // Same Y
+  ext_check(4,0xA5400000); // X and Y swapped
+  ext_check(5,0xFF200000);
+
+  // Other offsets
+  ext_check(6,0x00000000);
+  ext_check(7,0xFF7FFFFF);
+  ext_check(8,0xA52AAAAA);
+  ext_check(9,0x5B555555);
 
   test_pass();
 }

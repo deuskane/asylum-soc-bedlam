@@ -32,10 +32,10 @@ from   gdb_lib import connect, halt, resume, openocd_log, main
 from   gdb_lib import TRIGGER, HALTREQ
 
 NB_HART       = int(os.environ["NB_HART"])
-CLUSTER_ID    = 0x5A                               # tb_Bedlam_openocd
+MHARTID       = 0x5A00                             # X = 5, Y = 10 (tb_Bedlam_openocd), + hart
 HALTSUM0      = 0x40                               # DMI address
 ALL_HALTED    = 2**NB_HART - 1
-RAM_FREE      = 0x80000100                         # Between .bss and the stacks
+RAM_FREE      = 0x00C00100                         # Between .bss and the stacks
 
 #--------------------------------------------
 #--------------------------------------------
@@ -96,7 +96,7 @@ def test_reset():
     for hart in range(NB_HART):
         select(hart)
         check(u32("$pc") == 0, f"hart {hart} : pc = 0 after reset halt")
-        check(u32("$mhartid") == CLUSTER_ID*256 + hart, f"hart {hart} : mhartid = 0x{CLUSTER_ID*256 + hart:04X}")
+        check(u32("$mhartid") == MHARTID + hart, f"hart {hart} : mhartid = 0x{MHARTID + hart:04X}")
 
 #--------------------------------------------
 #--------------------------------------------

@@ -28,14 +28,30 @@ CAPI=2:
 #                               Bedlam_compute, wires between the opposite faces in
 #                               Bedlam_connectivity. its_i of Bedlam_compute : 6
 #                               lines (was 7), the line 6 of the GIC is the links
+# 2027-01-01  0.5.0    mrosiere Address : X and Y of the cluster (4 bits each), a bit for
+#                               the local addresses, 23-bit offset. New address map.
+#                               Bedlam_compute : CLUSTER_X, CLUSTER_Y (was
+#                               CLUSTER_ID), two registers give them to the harts
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.4.0
+name        : asylum:soc:Bedlam:0.5.0
 description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
 generate:
 #=========================================
+
+  #---------------------------------------
+  # Place of a cluster on the grid
+  #---------------------------------------
+  gen_csr:
+  #---------------------------------------
+    generator : regtool
+    parameters:
+      file         : hdl/csr/cluster_id.hjson
+      name         : cluster_id
+      copy         : hdl/csr
+      logical_name : asylum
 
   #---------------------------------------
   # ROM_compute : ROM of each hart of Bedlam_compute
@@ -149,7 +165,7 @@ targets:
     filesets        : [hdl]
     toplevel        : asylum.Bedlam_compute
     default_tool    : ghdl
-    generate        : [gen_esw]
+    generate        : [gen_csr, gen_esw]
 
   #---------------------------------------
   # Lint : -Wall analysis and elaboration (empty simulation)
@@ -237,7 +253,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
-    generate        : [gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=1}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=1}]
     parameters      : [TEST=boot, NB_HART=1]
 
   #---------------------------------------
@@ -245,7 +261,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
-    generate        : [gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=boot, NB_HART=2]
 
   #---------------------------------------
@@ -253,7 +269,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
-    generate        : [gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=stack, NB_HART=2]
 
   #---------------------------------------
@@ -261,7 +277,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
-    generate        : [gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=ram, NB_HART=2]
 
   #---------------------------------------
@@ -269,15 +285,23 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
-    generate        : [gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=ext, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_local :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local address and on the grid
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_local.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=local, NB_HART=2]
 
   #---------------------------------------
   sim_compute_2h_gic :
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
-    generate        : [gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=gic, NB_HART=2]
 
   #---------------------------------------
@@ -285,7 +309,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
-    generate        : [gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=swirq, NB_HART=2]
 
   #---------------------------------------
@@ -293,7 +317,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
-    generate        : [gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=link, NB_HART=2]
 
   #---------------------------------------
@@ -301,7 +325,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
-    generate        : [gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=boot, NB_HART=4]
 
   #---------------------------------------
@@ -309,7 +333,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - one stack per hart
-    generate        : [gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=stack, NB_HART=4]
 
   #---------------------------------------
@@ -317,7 +341,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
-    generate        : [gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=ram, NB_HART=4]
 
   #---------------------------------------
@@ -325,15 +349,23 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
-    generate        : [gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=ext, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_local :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local address and on the grid
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_local.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=local, NB_HART=4]
 
   #---------------------------------------
   sim_compute_4h_gic :
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
-    generate        : [gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=gic, NB_HART=4]
 
   #---------------------------------------
@@ -341,7 +373,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
-    generate        : [gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=swirq, NB_HART=4]
 
   #---------------------------------------
@@ -349,7 +381,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - mailbox of each face, interrupt of the links
-    generate        : [gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=link, NB_HART=4]
 
   #---------------------------------------
@@ -357,7 +389,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - each hart halted then resumed through JTAG, the others run
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=debug_halt, NB_HART=2, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -365,7 +397,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=debug_reset, NB_HART=2, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -373,7 +405,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses to the bus through JTAG, every target, the harts run
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=debug_bus, NB_HART=2, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -381,7 +413,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=debug_bus_reset, NB_HART=2, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -389,7 +421,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - each hart halted then resumed through JTAG, the others run
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=debug_halt, NB_HART=4, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -397,7 +429,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=debug_reset, NB_HART=4, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -405,7 +437,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses to the bus through JTAG, every target, the harts run
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=debug_bus, NB_HART=4, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -413,7 +445,7 @@ targets:
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 4 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=debug_bus_reset, NB_HART=4, DEBUG_ENABLE=true]
 
   #---------------------------------------
@@ -426,7 +458,7 @@ targets:
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - base of sim_compute_*_openocd_*, leading _ keeps it out of the CI and of nonreg_sim
     filesets_append : [sim_openocd]
     toplevel        : tb_Bedlam_openocd
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=reset, NB_HART=2]
     tools :
       ghdl :
@@ -442,7 +474,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - reset of the cluster, every hart halts on its first instruction
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=reset, NB_HART=2]
 
   #---------------------------------------
@@ -450,7 +482,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=breakpoint, NB_HART=2]
 
   #---------------------------------------
@@ -458,7 +490,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - stepi and finish on hart 0
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=step, NB_HART=2]
 
   #---------------------------------------
@@ -466,7 +498,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM written and read from the thread of each hart
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=ram, NB_HART=2]
 
   #---------------------------------------
@@ -474,7 +506,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=bus, NB_HART=2]
 
   #---------------------------------------
@@ -482,7 +514,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - reset of the cluster, every hart halts on its first instruction
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=reset, NB_HART=4]
 
   #---------------------------------------
@@ -490,7 +522,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=breakpoint, NB_HART=4]
 
   #---------------------------------------
@@ -498,7 +530,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - stepi and finish on hart 0
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=step, NB_HART=4]
 
   #---------------------------------------
@@ -506,7 +538,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=ram, NB_HART=4]
 
   #---------------------------------------
@@ -514,7 +546,7 @@ targets:
   #---------------------------------------
     << : *sim_openocd
     description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM read and written while the harts run
-    generate        : [gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
     parameters      : [TEST=bus, NB_HART=4]
 
   #---------------------------------------
@@ -619,7 +651,7 @@ targets:
     description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
     filesets_append : [sim_mesh]
     toplevel        : tb_Bedlam_mesh
-    generate        : [gen_esw : {file : esw/test/test_mesh.c, cflags : -Iesw/include -DNB_HART=1}]
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh.c, cflags : -Iesw/include -DNB_HART=1}]
     parameters      : []
     tools :
       ghdl :

@@ -10,7 +10,7 @@ _stack_size = DEFINED(_stack_size) ? _stack_size : 128; /* of each hart */
 MEMORY
 {
   ROM (rx)  : ORIGIN = 0x00000000, LENGTH = _rom_size
-  RAM (rw)  : ORIGIN = 0x80000000, LENGTH = _ram_size
+  RAM (rw)  : ORIGIN = 0x00C00000, LENGTH = _ram_size
 }
 
 SECTIONS

@@ -6,12 +6,12 @@
 -- Author     : mrosiere
 -------------------------------------------------------------------------------
 -- Description: A connectivity cluster in the middle, a compute cluster on each
---              of its sides :
---                          north
---                            |
---                  west - middle - east
---                            |
---                          south
+--              of its sides (X, Y : place on the grid) :
+--                            north (1,2)
+--                                 |
+--              west (0,1) - middle (1,1) - east (2,1)
+--                                 |
+--                            south (1,0)
 --              Every hart runs esw/test/test_mesh.c : north and south exchange
 --              bytes through the middle, and west and east at the same time.
 --              The verdicts are written on the bus of each cluster. The bus of
@@ -45,7 +45,7 @@ architecture sim of tb_Bedlam_mesh is
 
   constant C_RUNNING     : std_logic_vector(8-1 downto 0) := x"00";
   constant C_PASS        : std_logic_vector(8-1 downto 0) := x"01";
-  constant C_VERDICT     : bedlam_addr_t := BEDLAM_CONNECTIVITY_BA; -- test_verdict of hart 0
+  constant C_VERDICT     : bedlam_addr_t := x"FF000000"; -- test_verdict of hart 0
 
   -- Index : side of the cluster, BEDLAM_NORTH...
   type     faces_t    is array (0 to BEDLAM_NB_FACE-1) of natural;
@@ -57,6 +57,18 @@ architecture sim of tb_Bedlam_mesh is
     ,BEDLAM_SOUTH => BEDLAM_NORTH
     ,BEDLAM_WEST  => BEDLAM_EAST
     ,BEDLAM_EAST  => BEDLAM_WEST);
+
+  -- Place of each compute cluster on the grid
+  constant C_CLUSTER_X   : faces_t :=
+    (BEDLAM_NORTH => 1
+    ,BEDLAM_SOUTH => 1
+    ,BEDLAM_WEST  => 0
+    ,BEDLAM_EAST  => 2);
+  constant C_CLUSTER_Y   : faces_t :=
+    (BEDLAM_NORTH => 2
+    ,BEDLAM_SOUTH => 0
+    ,BEDLAM_WEST  => 1
+    ,BEDLAM_EAST  => 1);
 
   signal   clk           : std_logic  := '0';
   signal   clk_ena       : boolean    := true;
@@ -123,7 +135,8 @@ begin
   begin
     ins_compute : Bedlam_compute
       generic map
-      (CLUSTER_ID       => side
+      (CLUSTER_X        => C_CLUSTER_X(side)
+      ,CLUSTER_Y        => C_CLUSTER_Y(side)
       ,NB_HART          => 1
       ,SIM_RANDOM_INIT  => true
       )

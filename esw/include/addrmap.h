@@ -19,24 +19,33 @@
 #define _addrmap_h_
 
 //--------------------------------------
+// Address
+//--------------------------------------
+//   31:28 X of the cluster
+//   27:24 Y of the cluster
+//   23    1 : local, the cluster of the hart, whatever X and Y
+//   22:0  offset in the cluster
+// The addresses below are local. In another cluster : CLUSTER_ADDR (cluster.h)
+#define LOCAL_BASE          0x00800000
+#define OFFSET_MSK          0x007FFFFF
+
+//--------------------------------------
 // Compute cluster
 //--------------------------------------
-// Block of hart h of the cluster : HART_BASE + h * HART_SIZE
-#define HART_BASE           0x02000000
+// Block of hart h : HART_BASE + h * HART_SIZE
+#define HART_BASE           (LOCAL_BASE+0x200000)
 #define HART_SIZE           0x10
 #define HART_GIC            0x0         // Interrupt controller
 #define HART_SWIRQ          0x4         // Software interrupt
 
-// Mailbox of face f of the cluster : LINK_BASE + f * LINK_SIZE (link.h)
-#define LINK_BASE           0x02010000
+// Mailbox of face f : LINK_BASE + f * LINK_SIZE (link.h)
+#define LINK_BASE           (LOCAL_BASE+0x210000)
 #define LINK_SIZE           0x10
 
-// RAM shared by the harts of the cluster : 0x80000000, placed by link.ld
+// Place of the cluster on the grid (cluster.h)
+#define CLUSTER_ID_BASE     (LOCAL_BASE+0x220000)
 
-//--------------------------------------
-// Outside the compute cluster
-//--------------------------------------
-#define CONNECTIVITY        0x10000000
+// RAM shared by the harts : LOCAL_BASE+0x400000, placed by link.ld
 
 //--------------------------------------
 // Lines of the GIC of each hart

@@ -14,6 +14,7 @@
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-01  1.1      mrosiere Connectivity cluster
+-- 2027-01-01  1.2      mrosiere X and Y of the cluster in the address
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -33,21 +34,37 @@ package Bedlam_pkg is
   subtype  bedlam_addr_t is std_logic_vector(BEDLAM_ADDR_WIDTH-1 downto 0);
 
   -----------------------------------------------------------------------------
-  -- Address map of a compute cluster : the same for every cluster, each one
-  -- sees its own targets. Any other address leaves the cluster
+  -- The clusters are on a grid of 16 x 16. An address is :
+  --   31:28 X of the cluster
+  --   27:24 Y of the cluster
+  --   23    1 : local, the cluster of the hart, whatever X and Y
+  --   22:0  offset in the cluster
+  -- The same program runs on every cluster : its variables, its stack and the
+  -- registers that give X and Y (csr/cluster_id.hjson) have local addresses
   -----------------------------------------------------------------------------
-  -- Block of hart h : BEDLAM_HART_BA + h * 2**BEDLAM_HART_ADDR_WIDTH
-  constant BEDLAM_HART_BA              : bedlam_addr_t := x"02000000";
+  constant BEDLAM_XY_WIDTH             : positive      := 4;
+  constant BEDLAM_LOCAL                : natural       := 23; -- Index of the bit
+  constant BEDLAM_LOCAL_BA             : bedlam_addr_t := (BEDLAM_LOCAL => '1', others => '0');
+  constant BEDLAM_OFFSET_WIDTH         : positive      := 23;
+
+  -----------------------------------------------------------------------------
+  -- Address map of a compute cluster : offset of each target in the cluster
+  -----------------------------------------------------------------------------
+  -- Block of hart h : BEDLAM_HART_OFFSET + h * 2**BEDLAM_HART_ADDR_WIDTH
+  constant BEDLAM_HART_OFFSET          : natural       := 16#20_0000#;
   constant BEDLAM_HART_ADDR_WIDTH      : positive      := 4;
   constant BEDLAM_HART_GIC             : natural       := 16#0#; -- Offset in the block : interrupt controller
   constant BEDLAM_HART_SWIRQ           : natural       := 16#4#; -- Offset in the block : software interrupt
 
-  -- Mailbox of face f : BEDLAM_LINK_BA + f * 2**BEDLAM_LINK_ADDR_WIDTH
-  constant BEDLAM_LINK_BA              : bedlam_addr_t := x"02010000";
+  -- Mailbox of face f : BEDLAM_LINK_OFFSET + f * 2**BEDLAM_LINK_ADDR_WIDTH
+  constant BEDLAM_LINK_OFFSET          : natural       := 16#21_0000#;
   constant BEDLAM_LINK_ADDR_WIDTH      : positive      := 4;
 
+  -- Place of the cluster on the grid : X and Y
+  constant BEDLAM_ID_OFFSET            : natural       := 16#22_0000#;
+
   -- RAM shared by the harts of the cluster
-  constant BEDLAM_RAM_BA               : bedlam_addr_t := x"80000000";
+  constant BEDLAM_RAM_OFFSET           : natural       := 16#40_0000#;
 
   -----------------------------------------------------------------------------
   -- Lines of the GIC of each hart
@@ -57,11 +74,9 @@ package Bedlam_pkg is
   constant BEDLAM_GIC_SWIRQ            : natural  := 7; -- Line  7   : software interrupt of the hart
 
   -----------------------------------------------------------------------------
-  -- Address map of a connectivity cluster : base address seen by the other
-  -- clusters, and offset of each peripheral in the cluster
+  -- Address map of a connectivity cluster : offset of each peripheral in the
+  -- cluster
   -----------------------------------------------------------------------------
-  constant BEDLAM_CONNECTIVITY_BA      : bedlam_addr_t := x"10000000";
-
   constant BEDLAM_GPIO_OFFSET          : natural       := 16#00#; -- + 4 * bank
   constant BEDLAM_UART_OFFSET          : natural       := 16#10#;
   constant BEDLAM_SPI_OFFSET           : natural       := 16#20#;
@@ -82,7 +97,8 @@ package Bedlam_pkg is
 
   -----------------------------------------------------------------------------
   -- Links : a cluster has four faces. On each face, an AXI-Stream goes to the
-  -- neighbor (tx) and another one comes from it (rx)
+  -- neighbor (tx) and another one comes from it (rx).
+  -- Neighbors : north Y+1, south Y-1, west X-1, east X+1
   -- ini : from the sender, tgt : from the receiver
   -----------------------------------------------------------------------------
   constant BEDLAM_NB_FACE              : positive := 4;
@@ -110,8 +126,9 @@ package Bedlam_pkg is
 -- [COMPONENT_INSERT][BEGIN]
 component Bedlam_compute is
   generic
-    (CLUSTER_ID       : natural range 0 to 255 := 0     -- mhartid = CLUSTER_ID * 256 + index of the hart in the cluster
-    ;NB_HART          : positive               := 2     -- Number of harts
+    (CLUSTER_X        : natural range 0 to 15  := 0     -- Place on the grid : bits 31:28 of the addresses, 15:12 of mhartid
+    ;CLUSTER_Y        : natural range 0 to 15  := 0     -- Place on the grid : bits 27:24 of the addresses, 11:8  of mhartid
+    ;NB_HART          : positive               := 2     -- Number of harts, 256 at most
     ;RAM_DEPTH        : positive               := 1024  -- Size of the RAM in bytes, a power of 2
     ;LINK_DEPTH       : positive               := 4     -- Depth of the FIFOs of the links, a power of 2
     ;DEBUG_ENABLE     : boolean                := false -- Debug unit of the cluster, 32 harts at most
@@ -154,7 +171,8 @@ component Bedlam_connectivity is
     (clk_i            : in  std_logic
     ;arst_b_i         : in  std_logic -- asynchronous reset
 
-    -- From the compute clusters : the address is an offset in the cluster
+    -- From the compute clusters. Every access is for this cluster : only the
+    -- offset of the address is decoded
     ;sbi_ini_i        : in  sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_o        : out sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
