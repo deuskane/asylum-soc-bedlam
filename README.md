@@ -102,7 +102,7 @@ flowchart LR
   ICN --> TIMER["Timer"]
   ICN --> CRC["CRC"]
   ICN --> SPINLOCK["Spinlock"]
-  GPIO & UART & SPI & TIMER -- interrupt --> ITS["its_o"]
+  GPIO & UART & SPI & I2C & TIMER -- interrupt --> ITS["its_o"]
 ```
 
 Links: a compute cluster ends them in its mailboxes, a connectivity cluster lets them through. Here, A and B are neighbors, and C and D too:
@@ -207,7 +207,7 @@ Connectivity cluster: **`Bedlam_connectivity`** ([hdl/Bedlam_connectivity.vhd](h
 | | `arst_b_i` | in | std_logic | Asynchronous reset, active low |
 | Bus | `sbi_ini_i` | in | sbi_ini_t | SBI requests of the compute clusters. Only the offset is decoded: send only the accesses for this cluster |
 | | `sbi_tgt_o` | out | sbi_tgt_t | SBI response |
-| Interrupt | `its_o` | out | std_logic_vector(3 downto 0) | [Interrupt lines](#peripherals-and-interrupts), active high, synchronous to `clk_i` |
+| Interrupt | `its_o` | out | std_logic_vector(4 downto 0) | [Interrupt lines](#peripherals-and-interrupts), active high, synchronous to `clk_i` |
 | Links | `link_tx_ini_o`, `link_tx_tgt_i` | out, in | bedlam_link_inis_t, bedlam_link_tgts_t | AXI-Stream to the neighbor of each face: `tdata` and `tvalid`, `tready`. Index: `BEDLAM_NORTH`, `BEDLAM_SOUTH`, `BEDLAM_WEST`, `BEDLAM_EAST` |
 | | `link_rx_ini_i`, `link_rx_tgt_o` | in, out | bedlam_link_inis_t, bedlam_link_tgts_t | AXI-Stream from the neighbor of each face: it leaves on the opposite face, without register |
 | GPIO | `gpio_i`, `gpio_o`, `gpio_oe_o` | in, out, out | std_logic_vector(8*NB_GPIO-1 downto 0) | Bank b is `8*b+7 downto 8*b`. Inputs after the reset |
@@ -285,7 +285,7 @@ The same program runs on every cluster, at any place: its variables, its stack a
 
 The connectivity cluster is at (0, 0), the compute cluster at (1, 0): the global addresses of the peripherals start at `0x0080_0000`. [esw/include/top.h](esw/include/top.h) gives the address of each peripheral. The bus between the clusters answers the accesses to the other places of the grid: a read gives 0, a write is ignored.
 
-The lines 0 to 3 of `its_o` go to the lines 0 to 3 of `its_i`: every hart receives the [interrupts of the peripherals](#peripherals-and-interrupts), and chooses them in its GIC. There is only one compute cluster, so the links stay open.
+The lines 0 to 4 of `its_o` go to the lines 0 to 4 of `its_i`: every hart receives the [interrupts of the peripherals](#peripherals-and-interrupts), and chooses them in its GIC. There is only one compute cluster, so the links stay open.
 
 To add a cluster, give it a place on the grid, add it to the targets of the bus, and for a compute cluster to the masters too: [tb_Bedlam_mesh.vhd](sim/mesh/tb_Bedlam_mesh.vhd) connects five of them.
 
@@ -322,7 +322,7 @@ The peripherals are the other Asylum IPs, without any change: the cluster only a
 | `0x00_0000` + b * `0x4` | [GPIO](https://github.com/deuskane/asylum-component-gpio) bank b | 0, common to the banks, on both edges of the inputs |
 | `0x00_0010` | [UART](https://github.com/deuskane/asylum-communication-uart) | 1 |
 | `0x00_0020` | [SPI](https://github.com/deuskane/asylum-communication-spi) | 2 |
-| `0x00_0030` | [I2C](https://github.com/deuskane/asylum-communication-i2c) | None: the software reads `status` |
+| `0x00_0030` | [I2C](https://github.com/deuskane/asylum-communication-i2c) | 4 |
 | `0x00_0040` | [Timer](https://github.com/deuskane/asylum-component-timer) | 3 |
 | `0x00_0050` | [PWM](https://github.com/deuskane/asylum-component-pwm) | |
 | `0x00_0060` | [CRC](https://github.com/deuskane/asylum-component-crc): CRC-16 of Modbus | |
@@ -483,7 +483,7 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `gpio` | Inputs copied to outputs by the interrupt of the GPIO, direction of the pins |
 | `uart` | Bytes returned by the interrupt of the UART, CTS# and RTS# |
 | `spi` | One byte exchanged with each of the 4 slaves, on 8 data lines with the last one, interrupt |
-| `i2c` | Two bytes written then read in a slave (UVVM BFM) |
+| `i2c` | Two bytes written then read in a slave (UVVM BFM), interrupt |
 | `timer` | A pin changes at each interrupt of the timer |
 | `pwm` | Period and high time of the pin |
 | `reset` | Reset pin: pins after it, the program starts again |
@@ -522,7 +522,7 @@ OpenOCD 0.12 prints `Failed to read priv register` at each of these accesses: th
 | `gpio` | Pins of each bank, interrupt on both edges |
 | `uart` | Bytes through a cable from TX to RX, baud rate, CTS# and RTS#, interrupt |
 | `spi` | One byte exchanged with each of the 4 slaves, interrupt |
-| `i2c` | Two bytes written then read in a slave (UVVM BFM), 100 kHz |
+| `i2c` | Two bytes written then read in a slave (UVVM BFM), 100 kHz, interrupt |
 | `timer` | Period between two interrupts |
 | `pwm` | Period and high time of the pin |
 | `crc` | CRC-16 of Modbus of `"123456789"` |
@@ -550,7 +550,7 @@ Not simulated: the synchronizers of the reset and of TCK (their effect is not vi
 | `asylum:component:GPIO` (>= 2.2.0) | [asylum-component-gpio](https://github.com/deuskane/asylum-component-gpio) | Software interrupts, GPIO banks |
 | `asylum:communication:uart` (>= 4.0.0) | [asylum-communication-uart](https://github.com/deuskane/asylum-communication-uart) | UART |
 | `asylum:communication:SPI` (>= 4.0.0) | [asylum-communication-spi](https://github.com/deuskane/asylum-communication-spi) | SPI master: interrupt, 4 chip selects |
-| `asylum:communication:I2C` (>= 2.0.0) | [asylum-communication-i2c](https://github.com/deuskane/asylum-communication-i2c) | I2C master and slave |
+| `asylum:communication:I2C` (>= 3.0.0) | [asylum-communication-i2c](https://github.com/deuskane/asylum-communication-i2c) | I2C master and slave |
 | `asylum:component:timer` (>= 4.1.0) | [asylum-component-timer](https://github.com/deuskane/asylum-component-timer) | Timer |
 | `asylum:component:PWM` (>= 1.0.0) | [asylum-component-pwm](https://github.com/deuskane/asylum-component-pwm) | PWM |
 | `asylum:component:crc` (>= 1.2.0) | [asylum-component-crc](https://github.com/deuskane/asylum-component-crc) | CRC |
