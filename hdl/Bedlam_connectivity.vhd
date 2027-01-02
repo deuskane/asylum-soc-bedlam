@@ -20,6 +20,7 @@
 -- 2027-01-01  1.1      mrosiere Links of the compute clusters : each face goes through to
 --                               the opposite one
 -- 2027-01-01  1.2      mrosiere Only the offset of the address is decoded
+-- 2027-01-02  1.3      mrosiere Interrupt of the I2C
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -282,7 +283,7 @@ begin  -- architecture rtl
     );
 
   -----------------------------------------------------------------------------
-  -- I2C : no interrupt
+  -- I2C
   -----------------------------------------------------------------------------
   ins_i2c : sbi_I2C
     generic map
@@ -303,6 +304,7 @@ begin  -- architecture rtl
     ,sda_i                 => i2c_sda_i
     ,sda_o                 => i2c_sda_o
     ,sda_oe_o              => i2c_sda_oe_o
+    ,it_o                  => its_o(BEDLAM_IT_I2C)
     );
 
   -----------------------------------------------------------------------------

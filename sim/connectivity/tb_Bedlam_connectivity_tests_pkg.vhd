@@ -290,9 +290,12 @@ package body tb_Bedlam_connectivity_tests_pkg is
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   i2c_if   : inout t_i2c_if
     ) is
+    constant C_ISR     : natural := BEDLAM_I2C_OFFSET + to_integer(I2C_ISR);
+    constant C_IMR     : natural := BEDLAM_I2C_OFFSET + to_integer(I2C_IMR);
     constant C_DATA    : natural := BEDLAM_I2C_OFFSET + to_integer(I2C_DATA);
     constant C_CMD     : natural := BEDLAM_I2C_OFFSET + to_integer(I2C_CMD); -- write : command, read : status
     constant C_CFG     : natural := BEDLAM_I2C_OFFSET + to_integer(I2C_CFG);
+    constant C_DONE    : byte_t  := x"10"; -- isr, imr : end of the commands
     constant C_SLAVE   : natural := 16#50#;
     constant C_BIT     : time    := 10 us;
     constant C_TO_BFM  : t_byte_array := (x"A5", x"5A");
@@ -314,6 +317,9 @@ package body tb_Bedlam_connectivity_tests_pkg is
     config.slave_rw_bit_severity           := error;
 
     wr (C_CFG , x"01", clk, sbi_if); -- Enabled, no slave address
+    wr (C_ISR , C_DONE, clk, sbi_if);
+    wr (C_IMR , C_DONE, clk, sbi_if);
+    chk_no_it("I2C idle", its);
 
     -- The bytes before the commands : the START waits for the first command
     wr (C_DATA, to_byte(2*C_SLAVE), clk, sbi_if);
@@ -325,7 +331,10 @@ package body tb_Bedlam_connectivity_tests_pkg is
     wr (C_CMD , x"06", clk, sbi_if); -- write, STOP
     i2c_slave_check(C_TO_BFM, "I2C : bytes written", i2c_if, C_WRITE_BIT, error, C_TB_SCOPE, shared_msg_id_panel, config);
     check_value_in_range(now - start, 27*C_BIT, 31*C_BIT, error, "I2C : 3 bytes of 9 bits at 100 kHz", C_TB_SCOPE);
-    wait for C_BIT;
+    wait_it(BEDLAM_IT_I2C, C_BIT, its);
+    wr (C_ISR , C_DONE, clk, sbi_if);
+    chk_no_it("I2C acknowledged", its);
+    wait for C_BIT; -- Bus free
     chk(C_CMD , x"20", "I2C : idle, acknowledged, nothing received", clk, sbi_if);
 
     wr (C_DATA, to_byte(2*C_SLAVE+1), clk, sbi_if);
@@ -333,10 +342,9 @@ package body tb_Bedlam_connectivity_tests_pkg is
     wr (C_CMD , x"08", clk, sbi_if); -- read, ACK
     wr (C_CMD , x"0E", clk, sbi_if); -- read, NACK, STOP
     i2c_slave_transmit(C_TO_DUT, "I2C : bytes read", i2c_if, C_TB_SCOPE, shared_msg_id_panel, config);
-    wait for C_BIT;
+    wait_it(BEDLAM_IT_I2C, C_BIT, its);
     chk(C_DATA, C_TO_DUT(0), "I2C : first byte read" , clk, sbi_if);
     chk(C_DATA, C_TO_DUT(1), "I2C : second byte read", clk, sbi_if);
-    chk_no_it("the I2C has none", its);
   end procedure test_i2c;
 
   -----------------------------------------------------------------------------

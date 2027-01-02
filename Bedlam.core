@@ -41,9 +41,10 @@ CAPI=2:
 #                               RF_READ_PORTS
 # 2027-01-02  0.8.0    mrosiere Bedlam_top : connectivity cluster at (0,0), compute
 #                               cluster at (1,0). The peripherals are at 0x0080_0000
+# 2027-01-02  0.9.0    mrosiere Interrupt of the I2C : line 4 of its_o (5 lines, was 4)
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.8.0
+name        : asylum:soc:Bedlam:0.9.0
 description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
@@ -104,7 +105,7 @@ filesets:
       - ">=asylum:component:ram:1.4.0"        # SIM_RANDOM_INIT
       - ">=asylum:communication:uart:4.0.0"
       - ">=asylum:communication:SPI:4.0.0"    # Interrupt, 4 chip selects
-      - ">=asylum:communication:I2C:2.0.0"
+      - ">=asylum:communication:I2C:3.0.0"    # Interrupt
       - ">=asylum:component:timer:4.1.0"
       - ">=asylum:component:PWM:1.0.0"
       - ">=asylum:component:crc:1.2.0"
@@ -775,7 +776,7 @@ targets:
   sim_connectivity_i2c :
   #---------------------------------------
     << : *sim_connectivity
-    description     : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz
+    description     : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz, interrupt
     parameters      : [TEST=i2c]
 
   #---------------------------------------
@@ -945,7 +946,7 @@ targets:
   sim_top_2h_i2c :
   #---------------------------------------
     << : *sim_top
-    description     : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM)
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM), interrupt
     generate        : [gen_csr, gen_esw : {file : esw/test/test_top_i2c.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=i2c, NB_HART=2]
 

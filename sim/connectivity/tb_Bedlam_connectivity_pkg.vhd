@@ -98,6 +98,7 @@ package tb_Bedlam_connectivity_pkg is
     ,(BEDLAM_SPI_OFFSET + to_integer(SPI_IMR),                     x"12", x"00")
     ,(BEDLAM_SPI_OFFSET + to_integer(SPI_CFG),                     x"30", x"00") -- cfg : cs = 3, disabled
     ,(BEDLAM_SPI_OFFSET + to_integer(SPI_PRESCALER),               x"55", x"00")
+    ,(BEDLAM_I2C_OFFSET + to_integer(I2C_IMR),                     x"21", x"00")
     ,(BEDLAM_I2C_OFFSET + to_integer(I2C_CFG),                     x"62", x"00") -- cfg : slave_addr = 0x31, disabled
     ,(BEDLAM_I2C_OFFSET + to_integer(I2C_PRESCALER),               x"63", byte_t(to_unsigned(C_CLOCK_FREQ/400_000-1, 8))) -- 100 kHz
     ,(BEDLAM_TIMER_OFFSET + to_integer(TIMER_IMR),                 x"01", x"00")
@@ -120,7 +121,7 @@ package tb_Bedlam_connectivity_pkg is
   -- of the address are not decoded
   type     bedlam_addrs_t is array (natural range <>) of bedlam_addr_t;
   constant C_UNMAPPED    : bedlam_addrs_t :=
-    (x"0000000D", x"00000019", x"00000029", x"00000034", x"00000049", x"00000054", x"00000064", x"00000072"
+    (x"0000000D", x"00000019", x"00000029", x"00000039", x"00000049", x"00000054", x"00000064", x"00000072"
     ,x"00000080", x"00000091", x"00000111", x"00001025", x"00020033", x"00100052", x"00400001");
 
   -----------------------------------------------------------------------------

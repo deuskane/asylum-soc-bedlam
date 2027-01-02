@@ -65,7 +65,7 @@ sim_compute_4h_stack                       : Simulation of Bedlam_compute (UVVM)
 sim_compute_4h_swirq                       : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
 sim_connectivity_crc                       : Simulation of Bedlam_connectivity (UVVM) - CRC-16 of Modbus
 sim_connectivity_gpio                      : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
-sim_connectivity_i2c                       : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz
+sim_connectivity_i2c                       : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz, interrupt
 sim_connectivity_link                      : Simulation of Bedlam_connectivity (UVVM) - each face goes through to the opposite one
 sim_connectivity_map                       : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, addresses without peripheral
 sim_connectivity_pwm                       : Simulation of Bedlam_connectivity (UVVM) - period and high time of the pin
@@ -84,7 +84,7 @@ sim_top_2h_debug_bus                       : Simulation of Bedlam_top (UVVM) - 2
 sim_top_2h_debug_reset                     : Simulation of Bedlam_top (UVVM) - 2 harts - reset by the debugger, peripherals included
 sim_top_2h_gpio                            : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO
 sim_top_2h_hello                           : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, kept whole by a lock
-sim_top_2h_i2c                             : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM)
+sim_top_2h_i2c                             : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM), interrupt
 sim_top_2h_isa_m                           : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, M
 sim_top_2h_isa_rv32ec_zmmul                : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, RV32E, ZMMUL and C
 sim_top_2h_pwm                             : Simulation of Bedlam_top (UVVM) - 2 harts - period and high time of the pin

@@ -37,5 +37,6 @@
 #define GIC_UART_MSK      0x02
 #define GIC_SPI_MSK       0x04
 #define GIC_TIMER_MSK     0x08
+#define GIC_I2C_MSK       0x10
 
 #endif

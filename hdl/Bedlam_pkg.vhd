@@ -16,6 +16,7 @@
 -- 2027-01-01  1.1      mrosiere Connectivity cluster
 -- 2027-01-01  1.2      mrosiere X and Y of the cluster in the address
 -- 2027-01-01  1.3      mrosiere Top level
+-- 2027-01-02  1.4      mrosiere Interrupt of the I2C
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -90,11 +91,12 @@ package Bedlam_pkg is
   -----------------------------------------------------------------------------
   -- Interrupt lines of a connectivity cluster (its_o)
   -----------------------------------------------------------------------------
-  constant BEDLAM_CONNECTIVITY_NB_ITS  : positive := 4;
+  constant BEDLAM_CONNECTIVITY_NB_ITS  : positive := 5;
   constant BEDLAM_IT_GPIO              : natural  := 0;
   constant BEDLAM_IT_UART              : natural  := 1;
   constant BEDLAM_IT_SPI               : natural  := 2;
   constant BEDLAM_IT_TIMER             : natural  := 3;
+  constant BEDLAM_IT_I2C               : natural  := 4;
 
   -----------------------------------------------------------------------------
   -- Input of a cluster that no other one accesses
