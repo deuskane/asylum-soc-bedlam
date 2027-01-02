@@ -1,36 +1,35 @@
 //-----------------------------------------------------------------------------
-// Title      : Macro for timer
-// Project    : Asylum
+// Title      : Timer
+// Project    : Bedlam
 //-----------------------------------------------------------------------------
 // File       : timer.h
 // Author     : mrosiere
 //-----------------------------------------------------------------------------
-// Description:
-//-----------------------------------------------------------------------------
-// Copyright (c) 2025
+// Copyright (c) 2027
 //-----------------------------------------------------------------------------
 // Revisions  :
 // Date        Version  Author   Description
-// 2025-11-02  1.0      mrosiere Created
-// 2026-06-26  1.1      mrosiere Use include from regtool
+// 2027-01-01  1.0      mrosiere Created
 //-----------------------------------------------------------------------------
 
 #ifndef _timer_h_
 #define _timer_h_
 
+#include "cpu.h"
 #include "timer_csr.h"
 
-#define TIMER_IT_DONE       0
+#define TIMER_DONE_MSK       0x01                // Interrupt : end of a period
 
-#define TIMER_IT_DONE_MSK   0x01
+// Interrupt every _PERIOD_ clock cycles, without end. The last byte loads the 4
+#define timer_setup(_BA_,_PERIOD_)     do {                                                      \
+    PORT_WR(_BA_,TIMER_TIMER_BYTE0,((_PERIOD_)-1)    );                                          \
+    PORT_WR(_BA_,TIMER_TIMER_BYTE1,((_PERIOD_)-1)>> 8);                                          \
+    PORT_WR(_BA_,TIMER_TIMER_BYTE2,((_PERIOD_)-1)>>16);                                          \
+    PORT_WR(_BA_,TIMER_TIMER_BYTE3,((_PERIOD_)-1)>>24);                                          \
+    PORT_WR(_BA_,TIMER_IMR,TIMER_DONE_MSK);                                                      \
+    PORT_WR(_BA_,TIMER_CONTROL,(1<<TIMER_CONTROL_ENABLE)|(1<<TIMER_CONTROL_AUTOSTART));          \
+  } while (0)
 
-#define timer_setup(_BA_,_ENABLE_,_CLEAR_,_AUTOSTART_) PORT_WR(_BA_,TIMER_CONTROL,(((_CLEAR_)<<0)|((_ENABLE_)<<1)|((_AUTOSTART_)<<2)))
-#define timer_wr(_BA_,_DATA_)  do {PORT_WR(_BA_,TIMER_TIMER_BYTE0,(_DATA_)>>0);PORT_WR(_BA_,TIMER_TIMER_BYTE1,(_DATA_)>>8);PORT_WR(_BA_,TIMER_TIMER_BYTE2,(_DATA_)>>16);PORT_WR(_BA_,TIMER_TIMER_BYTE3,(_DATA_)>>24); } while (0)
-
-#define timer_enable(_BA_)  do {PORT_WR(_BA_,TIMER_CONTROL,(PORT_RD(_BA_,TIMER_CONTROL)|0x02));} while (0)
-#define timer_disable(_BA_) do {PORT_WR(_BA_,TIMER_CONTROL,(PORT_RD(_BA_,TIMER_CONTROL)&0xFD));} while (0)
-#define timer_clear(_BA_)   do {PORT_WR(_BA_,TIMER_CONTROL,(PORT_RD(_BA_,TIMER_CONTROL)|0x01));} while (0)
-#define timer_unclear(_BA_) do {PORT_WR(_BA_,TIMER_CONTROL,(PORT_RD(_BA_,TIMER_CONTROL)&0xFE));} while (0)
-
+#define timer_it_clr(_BA_)             PORT_WR(_BA_,TIMER_ISR,TIMER_DONE_MSK)
 
 #endif

@@ -5,16 +5,540 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
-
 jobs:
 #<GENERATE_BEGIN>
-  lint_ghdl_synth:
+  sim_compute_1h_boot:
     uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
     with:
-      name: lint_ghdl_synth
+      name: sim_compute_1h_boot
+
+  sim_compute_1h_cycles:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_1h_cycles
+
+  sim_compute_1h_cycles_alu_width:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_1h_cycles_alu_width
+
+  sim_compute_1h_cycles_rf_read_ports:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_1h_cycles_rf_read_ports
+
+  sim_compute_1h_cycles_shift_step:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_1h_cycles_shift_step
+
+  sim_compute_2h_boot:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_boot
+
+  sim_compute_2h_debug_bus:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_debug_bus
+
+  sim_compute_2h_debug_bus_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_debug_bus_reset
+
+  sim_compute_2h_debug_halt:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_debug_halt
+
+  sim_compute_2h_debug_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_debug_reset
+
+  sim_compute_2h_ext:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_ext
+
+  sim_compute_2h_ext_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_ext_icn_slow
+
+  sim_compute_2h_gic:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_gic
+
+  sim_compute_2h_in:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_in
+
+  sim_compute_2h_in_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_in_icn_slow
+
+  sim_compute_2h_in_wait:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_in_wait
+
+  sim_compute_2h_in_wait_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_in_wait_icn_slow
+
+  sim_compute_2h_isa:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_isa
+
+  sim_compute_2h_isa_c:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_isa_c
+
+  sim_compute_2h_isa_m:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_isa_m
+
+  sim_compute_2h_isa_rv32e:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_isa_rv32e
+
+  sim_compute_2h_isa_zmmul:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_isa_zmmul
+
+  sim_compute_2h_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_link
+
+  sim_compute_2h_link_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_link_icn_slow
+
+  sim_compute_2h_local:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_local
+
+  sim_compute_2h_openocd_breakpoint:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_openocd_breakpoint
+
+  sim_compute_2h_openocd_bus:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_openocd_bus
+
+  sim_compute_2h_openocd_ram:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_openocd_ram
+
+  sim_compute_2h_openocd_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_openocd_reset
+
+  sim_compute_2h_openocd_step:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_openocd_step
+
+  sim_compute_2h_ram:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_ram
+
+  sim_compute_2h_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_reset
+
+  sim_compute_2h_reset_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_reset_icn_slow
+
+  sim_compute_2h_stack:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_stack
+
+  sim_compute_2h_swirq:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_2h_swirq
+
+  sim_compute_4h_boot:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_boot
+
+  sim_compute_4h_debug_bus:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_debug_bus
+
+  sim_compute_4h_debug_bus_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_debug_bus_reset
+
+  sim_compute_4h_debug_halt:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_debug_halt
+
+  sim_compute_4h_debug_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_debug_reset
+
+  sim_compute_4h_ext:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_ext
+
+  sim_compute_4h_gic:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_gic
+
+  sim_compute_4h_in:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_in
+
+  sim_compute_4h_in_wait:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_in_wait
+
+  sim_compute_4h_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_link
+
+  sim_compute_4h_local:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_local
+
+  sim_compute_4h_openocd_breakpoint:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_openocd_breakpoint
+
+  sim_compute_4h_openocd_bus:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_openocd_bus
+
+  sim_compute_4h_openocd_ram:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_openocd_ram
+
+  sim_compute_4h_openocd_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_openocd_reset
+
+  sim_compute_4h_openocd_step:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_openocd_step
+
+  sim_compute_4h_ram:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_ram
+
+  sim_compute_4h_stack:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_stack
+
+  sim_compute_4h_swirq:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_compute_4h_swirq
+
+  sim_connectivity_crc:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_crc
+
+  sim_connectivity_gpio:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_gpio
+
+  sim_connectivity_gpio_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_gpio_icn_slow
+
+  sim_connectivity_i2c:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_i2c
+
+  sim_connectivity_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_link
+
+  sim_connectivity_map:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_map
+
+  sim_connectivity_map_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_map_icn_slow
+
+  sim_connectivity_pwm:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_pwm
+
+  sim_connectivity_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_reset
+
+  sim_connectivity_reset_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_reset_icn_slow
+
+  sim_connectivity_spi:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_spi
+
+  sim_connectivity_spinlock:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_spinlock
+
+  sim_connectivity_timer:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_timer
+
+  sim_connectivity_uart:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_connectivity_uart
+
+  sim_mesh_bus:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_mesh_bus
+
+  sim_mesh_bus_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_mesh_bus_icn_slow
+
+  sim_mesh_link:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_mesh_link
+
+  sim_mesh_link_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_mesh_link_icn_slow
+
+  sim_top_1h_cycles_alu_width:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_1h_cycles_alu_width
+
+  sim_top_1h_cycles_shift_step_rf_read_ports:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_1h_cycles_shift_step_rf_read_ports
+
+  sim_top_1h_hello:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_1h_hello
+
+  sim_top_2h_address:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_address
+
+  sim_top_2h_debug_bus:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_debug_bus
+
+  sim_top_2h_debug_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_debug_reset
+
+  sim_top_2h_gpio:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_gpio
+
+  sim_top_2h_gpio_compute_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_gpio_compute_slow
+
+  sim_top_2h_gpio_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_gpio_icn_slow
+
+  sim_top_2h_gpio_same_clock:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_gpio_same_clock
+
+  sim_top_2h_hello:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_hello
+
+  sim_top_2h_hello_compute_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_hello_compute_slow
+
+  sim_top_2h_hello_icn_slow:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_hello_icn_slow
+
+  sim_top_2h_i2c:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_i2c
+
+  sim_top_2h_isa_m:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_isa_m
+
+  sim_top_2h_isa_rv32ec_zmmul:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_isa_rv32ec_zmmul
+
+  sim_top_2h_pwm:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_pwm
+
+  sim_top_2h_reset:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_reset
+
+  sim_top_2h_spi:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_spi
+
+  sim_top_2h_timer:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_timer
+
+  sim_top_2h_uart:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_2h_uart
+
+  sim_top_4h_hello:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: sim_top_4h_hello
+
+  lint_ghdl:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl
+
+  lint_ghdl_connectivity:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_connectivity
+
+  lint_ghdl_synth_compute_1h:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_1h
+
+  lint_ghdl_synth_compute_2h:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_2h
+
+  lint_ghdl_synth_compute_2h_mc:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_2h_mc
+
+  lint_ghdl_synth_compute_2h_small:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_2h_small
+
+  lint_ghdl_synth_compute_4h:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_4h
+
+  lint_ghdl_synth_compute_4h_debug:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_compute_4h_debug
+
+  lint_ghdl_synth_connectivity:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_connectivity
+
+  lint_ghdl_synth_top:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_top
+
+  lint_ghdl_synth_top_debug:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_synth_top_debug
+
+  lint_ghdl_top:
+    uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
+    with:
+      name: lint_ghdl_top
 
   badges:
-    needs: [lint_ghdl_synth]
+    needs: [sim_compute_1h_boot, sim_compute_1h_cycles, sim_compute_1h_cycles_alu_width, sim_compute_1h_cycles_rf_read_ports, sim_compute_1h_cycles_shift_step, sim_compute_2h_boot, sim_compute_2h_debug_bus, sim_compute_2h_debug_bus_reset, sim_compute_2h_debug_halt, sim_compute_2h_debug_reset, sim_compute_2h_ext, sim_compute_2h_ext_icn_slow, sim_compute_2h_gic, sim_compute_2h_in, sim_compute_2h_in_icn_slow, sim_compute_2h_in_wait, sim_compute_2h_in_wait_icn_slow, sim_compute_2h_isa, sim_compute_2h_isa_c, sim_compute_2h_isa_m, sim_compute_2h_isa_rv32e, sim_compute_2h_isa_zmmul, sim_compute_2h_link, sim_compute_2h_link_icn_slow, sim_compute_2h_local, sim_compute_2h_openocd_breakpoint, sim_compute_2h_openocd_bus, sim_compute_2h_openocd_ram, sim_compute_2h_openocd_reset, sim_compute_2h_openocd_step, sim_compute_2h_ram, sim_compute_2h_reset, sim_compute_2h_reset_icn_slow, sim_compute_2h_stack, sim_compute_2h_swirq, sim_compute_4h_boot, sim_compute_4h_debug_bus, sim_compute_4h_debug_bus_reset, sim_compute_4h_debug_halt, sim_compute_4h_debug_reset, sim_compute_4h_ext, sim_compute_4h_gic, sim_compute_4h_in, sim_compute_4h_in_wait, sim_compute_4h_link, sim_compute_4h_local, sim_compute_4h_openocd_breakpoint, sim_compute_4h_openocd_bus, sim_compute_4h_openocd_ram, sim_compute_4h_openocd_reset, sim_compute_4h_openocd_step, sim_compute_4h_ram, sim_compute_4h_stack, sim_compute_4h_swirq, sim_connectivity_crc, sim_connectivity_gpio, sim_connectivity_gpio_icn_slow, sim_connectivity_i2c, sim_connectivity_link, sim_connectivity_map, sim_connectivity_map_icn_slow, sim_connectivity_pwm, sim_connectivity_reset, sim_connectivity_reset_icn_slow, sim_connectivity_spi, sim_connectivity_spinlock, sim_connectivity_timer, sim_connectivity_uart, sim_mesh_bus, sim_mesh_bus_icn_slow, sim_mesh_link, sim_mesh_link_icn_slow, sim_top_1h_cycles_alu_width, sim_top_1h_cycles_shift_step_rf_read_ports, sim_top_1h_hello, sim_top_2h_address, sim_top_2h_debug_bus, sim_top_2h_debug_reset, sim_top_2h_gpio, sim_top_2h_gpio_compute_slow, sim_top_2h_gpio_icn_slow, sim_top_2h_gpio_same_clock, sim_top_2h_hello, sim_top_2h_hello_compute_slow, sim_top_2h_hello_icn_slow, sim_top_2h_i2c, sim_top_2h_isa_m, sim_top_2h_isa_rv32ec_zmmul, sim_top_2h_pwm, sim_top_2h_reset, sim_top_2h_spi, sim_top_2h_timer, sim_top_2h_uart, sim_top_4h_hello, lint_ghdl, lint_ghdl_connectivity, lint_ghdl_synth_compute_1h, lint_ghdl_synth_compute_2h, lint_ghdl_synth_compute_2h_mc, lint_ghdl_synth_compute_2h_small, lint_ghdl_synth_compute_4h, lint_ghdl_synth_compute_4h_debug, lint_ghdl_synth_connectivity, lint_ghdl_synth_top, lint_ghdl_synth_top_debug, lint_ghdl_top]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write

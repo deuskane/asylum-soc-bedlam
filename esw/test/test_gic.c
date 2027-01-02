@@ -1,94 +1,60 @@
 //-----------------------------------------------------------------------------
-// Title      : Integration test of the GIC
-// Project    : Asylum
+// Title      : Test of the interrupt controllers
+// Project    : Bedlam
 //-----------------------------------------------------------------------------
 // File       : test_gic.c
 // Author     : mrosiere
 //-----------------------------------------------------------------------------
 // Description:
-// Drives the sbi_GIC of the user SoC (cluster 0), with the testbench
-// (scenario test_gic of tb_PicoSoC) on it_user_i (GIC source 0). LED0 is
-// the request to the testbench (n : send the pulse n), LED1 counts the
-// interrupts taken by the CPU :
-// * reset values and register read back
-// * pulse 1 : source masked, the event is recorded in isr (polling), no
-//   interrupt
-// * pulse 2 : recorded while masked, then the interrupt is taken as soon
-//   as the source is unmasked
-// * pulse 3 : source unmasked, interrupt taken at once
-// Result on the UART (test.h) : "PASS" or "FAIL <step>"
+// Every hart receives the same lines. Hart h unmasks the lines h and 5, the
+// testbench pulses the lines 0 to NB_HART-1, then 5.
+// Report after each interrupt : lines served (bits 7:0), number of interrupts
+// (bits 15:8)
 //-----------------------------------------------------------------------------
-// Copyright (c) 2026
+// Copyright (c) 2027
 //-----------------------------------------------------------------------------
 // Revisions  :
 // Date        Version  Author   Description
-// 2026-11-21  1.0      mrosiere Created
+// 2027-01-01  1.0      mrosiere Created
 //-----------------------------------------------------------------------------
 
-#include <stdint.h>
-#include "addrmap_user.h"
+#include "gic.h"
 #include "test.h"
 
-//--------------------------------------
-// Constant
-//--------------------------------------
-#define UART_RX_LOOPBACK 0
+#define LAST_MSK 0x20
 
-//--------------------------------------
-// Interrupt Sub Routine
-//--------------------------------------
+volatile uint8_t its_served[NB_HART];
+volatile uint8_t its_nb    [NB_HART];
+
 ISR_FCT
 {
-  if (gic_isr(GIC) & GIC_IT_USER_MSK)
-    {
-      gpio_wr(LED1,gpio_rd(LED1)+1);
-      gic_clr(GIC,GIC_IT_USER_MSK);
-    }
+  uint32_t hart = cpu_hart();
+  uint8_t  its  = gic_isr(GIC(hart)) & gic_imr(GIC(hart));
+
+  gic_clr(GIC(hart),its);
+  its_nb    [hart]++;
+  its_served[hart] |= its;
+  test_report((its_nb[hart]<<8) | its_served[hart]);
 }
 
-//--------------------------------------
-// Main
-//--------------------------------------
-void main()
+void main(void)
 {
-  gpio_setup(LED0,OUTPUT);
-  gpio_setup(LED1,OUTPUT);
-  uart_setup(UART,CLOCK_FREQ,BAUD_RATE,UART_RX_LOOPBACK);
+  uint32_t hart  = cpu_hart();
+  uint8_t  lines = (1<<hart) | LAST_MSK;
 
-  // 1. Reset values : every source masked, no event (all sources inactive)
-  test_check(0x01,gic_imr(GIC) == 0x00);
-  test_check(0x02,gic_isr(GIC) == 0x00);
-
-  // 2. Registers : the mask is read / write
-  gic_it_enable (GIC,0x1F);
-  test_check(0x03,gic_imr(GIC) == 0x1F);
-  gic_it_disable(GIC,0x1F);
-  test_check(0x04,gic_imr(GIC) == 0x00);
-
-  // The CPU takes the interrupts of the GIC
   interrupt_setup(isr);
+  gic_it_enable(GIC(hart),lines);
   interrupt_enable();
+  test_verdict(TEST_READY);
 
-  // 3. Pulse 1, source masked : recorded in isr, no interrupt, cleared by
-  //    writing 1
-  gpio_wr(LED0,1);
-  while ((gic_isr(GIC) & GIC_IT_USER_MSK) == 0);
-  test_check(0x05,gpio_rd(LED1) == 0);
-  gic_clr   (GIC,GIC_IT_USER_MSK);
-  test_check(0x06,gic_isr(GIC) == 0x00);
+  while (!(its_served[hart] & LAST_MSK));
+  interrupt_disable();
 
-  // 4. Pulse 2, source masked, then unmasked : the recorded event is taken
-  gpio_wr(LED0,2);
-  while ((gic_isr(GIC) & GIC_IT_USER_MSK) == 0);
-  test_check(0x07,gpio_rd(LED1) == 0);
-  gic_it_enable(GIC,GIC_IT_USER_MSK);
-  while (gpio_rd(LED1) != 1);
-  test_check(0x08,gic_isr(GIC) == 0x00);
+  test_check(1,its_served[hart] == lines);
+  test_check(2,its_nb    [hart] == 2);
 
-  // 5. Pulse 3, source unmasked : interrupt taken at once
-  gpio_wr(LED0,3);
-  while (gpio_rd(LED1) != 2);
-  test_check(0x09,gic_isr(GIC) == 0x00);
+  // The masked lines are in the status register, without interrupt
+  test_check(3,gic_isr(GIC(hart)) == (((1<<NB_HART)-1) & ~(1<<hart)));
 
   test_pass();
 }

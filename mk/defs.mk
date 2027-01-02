@@ -1,3 +1,3 @@
 FILE_CORE	?= Bedlam.core
-TARGET          ?= lint_ghdl_synth
+TARGET          ?= sim_compute_2h_boot
 TOOL		?= ghdl

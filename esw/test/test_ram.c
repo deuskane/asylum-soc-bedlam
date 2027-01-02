@@ -1,95 +1,75 @@
 //-----------------------------------------------------------------------------
-// Title      : Integration test of the RAMs and of the address map
-// Project    : Asylum
+// Title      : Test of the shared RAM
+// Project    : Bedlam
 //-----------------------------------------------------------------------------
 // File       : test_ram.c
 // Author     : mrosiere
 //-----------------------------------------------------------------------------
 // Description:
-// Drives the 2 sbi_ram of the user SoC through the interconnects, scenario
-// test_ram of tb_PicoSoC :
-// * RAM2 (shared, ICN2) : its 64 bytes ; RAM1 (private, ICN1) : its lower
-//   96 bytes (the stack of WardRV grows down from the top of RAM1 : 32
-//   bytes are left to it, main and ram_test use 16 bytes each)
-// * each byte written with its address in the data (an address decoding
-//   error reads another byte), then with the complement (every data bit
-//   toggles)
-// * the unmapped addresses 0x38 to 0x3F are answered by the default slave
-//   of ICN2 : a write is ignored, a read returns 0
-// WardRV only : pbcc (OpenBlaze8) miscompiles the variable port address
-// of PORT_WR(base,i,...) in a loop (the high byte of base+i is used)
-// Result on the UART (test.h) : "PASS" or "FAIL <step>"
+// Each hart writes its block, and reads or changes the block of the next hart :
+// accesses of 8, 16 and 32 bits of all the harts at the same time
 //-----------------------------------------------------------------------------
-// Copyright (c) 2026
+// Copyright (c) 2027
 //-----------------------------------------------------------------------------
 // Revisions  :
 // Date        Version  Author   Description
-// 2026-11-21  1.0      mrosiere Created
-// 2026-11-21  1.1      mrosiere Unmapped addresses from 0x34 (I2C at 0x30)
-// 2026-11-21  1.2      mrosiere Unmapped addresses from 0x38 (PWM at 0x34)
+// 2027-01-01  1.0      mrosiere Created
 //-----------------------------------------------------------------------------
 
-#include <stdint.h>
-#include "addrmap_user.h"
 #include "test.h"
 
-//--------------------------------------
-// Constant
-//--------------------------------------
-#define UART_RX_LOOPBACK 0
-#define RAM2_SIZE        64   // bytes tested in RAM2 (all)
-#define RAM1_SIZE        96   // bytes tested in RAM1 (not the stack)
-#define UNMAPPED_FIRST   0x38 // no target of ICN2 between 0x38 and 0x3F
-#define UNMAPPED_LAST    0x3F
+#define NB_WORD 8
 
-//--------------------------------------
-// Interrupt Sub Routine
-//--------------------------------------
-ISR_FCT
+typedef union
 {
+  uint32_t w;
+  uint16_t h[2];
+  uint8_t  b[4];
+} word_t;
+
+volatile word_t ram[NB_HART][NB_WORD];
+
+// 4 different bytes, different for each word of each hart
+static uint32_t pattern(uint32_t hart,uint32_t i)
+{
+  uint32_t b = (hart<<5) | (i<<2);
+
+  return ((b+3)<<24) | ((b+2)<<16) | ((b+1)<<8) | b;
 }
 
-//--------------------------------------
-// ram_test : write size bytes from base with (address ^ pattern), then
-// read them all back (the check step fails on the first wrong byte)
-//--------------------------------------
-void ram_test(uint8_t base,uint8_t size,uint8_t pattern,uint8_t step)
+void main(void)
 {
-  uint8_t i;
+  uint32_t hart = cpu_hart();
+  uint32_t next = (hart==NB_HART-1) ? 0 : hart+1;
+  uint32_t i;
+  uint32_t data;
 
-  for (i=0; i<size; i++)
+  // 1. Words written by a hart, read by another one
+  for (i=0; i<NB_WORD; i++)
+    ram[hart][i].w = pattern(hart,i);
+  test_barrier();
+  for (i=0; i<NB_WORD; i++)
     {
-      PORT_WR(base,i,i^pattern);
+      data = pattern(next,i);
+      test_check(1,ram[next][i].w    == data);
+      test_check(2,ram[next][i].h[1] == data>>16);
+      test_check(3,ram[next][i].b[1] == ((data>>8)&0xFF));
     }
-  for (i=0; i<size; i++)
+  test_barrier();
+
+  // 2. A byte and a half word changed by another hart, the other bytes kept
+  for (i=0; i<NB_WORD; i++)
     {
-      test_check(step,PORT_RD(base,i) == (i^pattern));
+      ram[next][i].b[0] = ~i;
+      ram[next][i].h[1] = ~(i<<8);
     }
-}
-
-//--------------------------------------
-// Main
-//--------------------------------------
-void main()
-{
-  uint8_t addr;
-
-  uart_setup(UART,CLOCK_FREQ,BAUD_RATE,UART_RX_LOOPBACK);
-
-  // 1. RAM2 then RAM1, address in the data, then its complement
-  ram_test(RAM_GLO,RAM2_SIZE,0xA5,0x01);
-  ram_test(RAM_LOC,RAM1_SIZE,0x5A,0x02);
-  ram_test(RAM_GLO,RAM2_SIZE,0x5A,0x03);
-  ram_test(RAM_LOC,RAM1_SIZE,0xA5,0x04);
-
-  // 2. RAM2 still holds its last pattern : RAM1 is another memory
-  test_check(0x05,PORT_RD(RAM_GLO,0x3F) == (0x3F^0x5A));
-
-  // 3. Unmapped addresses : default slave
-  for (addr=UNMAPPED_FIRST; addr<=UNMAPPED_LAST; addr++)
+  test_barrier();
+  for (i=0; i<NB_WORD; i++)
     {
-      PORT_WR(addr,0,0xFF);
-      test_check(0x06,PORT_RD(addr,0) == 0x00);
+      data = pattern(hart,i);
+      test_check(4,ram[hart][i].b[0] == (uint8_t )~i);
+      test_check(5,ram[hart][i].b[1] == ((data>>8)&0xFF));
+      test_check(6,ram[hart][i].h[1] == (uint16_t)~(i<<8));
     }
 
   test_pass();

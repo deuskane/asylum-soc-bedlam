@@ -1,29 +1,27 @@
 //-----------------------------------------------------------------------------
-// Title      : Macro for spinlock
-// Project    : Asylum
+// Title      : Spinlock
+// Project    : Bedlam
 //-----------------------------------------------------------------------------
 // File       : spinlock.h
 // Author     : mrosiere
 //-----------------------------------------------------------------------------
-// Description:
-//-----------------------------------------------------------------------------
-// Copyright (c) 2026
+// Copyright (c) 2027
 //-----------------------------------------------------------------------------
 // Revisions  :
 // Date        Version  Author   Description
-// 2026-05-30  1.0      mrosiere Created
-// 2026-06-26  1.1      mrosiere Use include from regtool
+// 2027-01-01  1.0      mrosiere Created
 //-----------------------------------------------------------------------------
 
 #ifndef _spinlock_h_
 #define _spinlock_h_
 
+#include "cpu.h"
 #include "spinlock_csr.h"
 
-// Read Set   : Returns 0 if lock acquired (was 0, now set to 1), 1 if already locked.
-#define spinlock_try_lock(_BA_,_ID_) PORT_RD(_BA_,SPINLOCK_LOCK##_ID_)
+// Take the lock _N_ (0 or more), wait as long as another hart has it
+#define spinlock_take(_BA_,_N_)        while (PORT_RD(_BA_,SPINLOCK_LOCK0+(_N_)) != 0)
 
-// Write 0 Clear : Release the lock by writing 0.
-#define spinlock_unlock(_BA_,_ID_)   PORT_WR(_BA_,SPINLOCK_LOCK##_ID_,0x00)
+// Release it
+#define spinlock_release(_BA_,_N_)     PORT_WR(_BA_,SPINLOCK_LOCK0+(_N_),0)
 
 #endif

@@ -1,35 +1,1123 @@
 CAPI=2:
 
 #-----------------------------------------------------------------------------
-# Title      : Bedlam SOC Core file
+# Title      : Bedlam Core file
 # Project    : Asylum
 #-----------------------------------------------------------------------------
 # File       : Bedlam.core
 # Author     : mrosiere
 #-----------------------------------------------------------------------------
-# Description: 
+# Description:
+# A target with a program gives it to the generator gen_esw : source file,
+# and NB_HART, also a generic of the hardware
 #-----------------------------------------------------------------------------
 # Copyright (c) 2026
 #-----------------------------------------------------------------------------
 # Revisions  :
 # Date        Version  Author   Description
-# 2026-12-26  0.0.0    mrosiere Created
+# 2026-12-26  0.0.0    mrosiere Created (copy of PicoSoC)
+# 2027-01-01  0.1.0    mrosiere Restart from an empty core : compute cluster
+#                               (Bedlam_compute), 32-bit addresses, 8-bit data
+# 2027-01-01  0.2.0    mrosiere Bedlam_compute : debug unit of the cluster
+#                               (DEBUG_ENABLE), one TAP for all the harts, direct
+#                               access to the bus ;
+#                               OpenOCD + GDB co-simulation
+# 2027-01-01  0.3.0    mrosiere Connectivity cluster (Bedlam_connectivity) : GPIO,
+#                               UART, SPI, I2C, timer, PWM, CRC and spinlock
+# 2027-01-01  0.4.0    mrosiere Links between the clusters : one mailbox per face in
+#                               Bedlam_compute, wires between the opposite faces in
+#                               Bedlam_connectivity. its_i of Bedlam_compute : 6
+#                               lines (was 7), the line 6 of the GIC is the links
+# 2027-01-01  0.5.0    mrosiere Address : X and Y of the cluster (4 bits each), a bit for
+#                               the global addresses, 23-bit offset. New address map.
+#                               Bedlam_compute : CLUSTER_X, CLUSTER_Y (was
+#                               CLUSTER_ID), two registers give them to the harts.
+#                               Input for the accesses of the other clusters
+# 2027-01-01  0.6.0    mrosiere Top level (Bedlam_top) : a compute cluster, a
+#                               connectivity cluster, the bus between them, pads.
+#                               Bedlam_compute : ndmreset_o
+# 2027-01-02  0.7.0    mrosiere Options of WardRV in Bedlam_compute and Bedlam_top :
+#                               RV32E, ZMMUL, M, C, ALU_WIDTH, SHIFT_STEP,
+#                               RF_READ_PORTS
+# 2027-01-02  0.8.0    mrosiere Bedlam_top : connectivity cluster at (0,0), compute
+#                               cluster at (1,0). The peripherals are at 0x0080_0000
+# 2027-01-02  0.9.0    mrosiere Interrupt of the I2C : line 4 of its_o (5 lines, was 4)
+# 2027-01-02  0.10.0   mrosiere Globally asynchronous, locally synchronous : a clock per
+#                               cluster, and one for the bus and the links between
+#                               them (clk_icn_i, arst_b_icn_i). Bedlam_top :
+#                               clk_<x>_<y>_i of each cluster, clk_icn_i (was clk_i)
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.0.0
-description : Bedlam SoC
+name        : asylum:soc:Bedlam:0.10.0
+description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
 generate:
 #=========================================
-  gen_wardrv_user_identity:
-    generator: rvcc_gen
+
+  #---------------------------------------
+  # Place of a cluster on the grid
+  #---------------------------------------
+  gen_csr:
+  #---------------------------------------
+    generator : regtool
     parameters:
-      file         : esw/demo/user_identity.c
-      type         : c
-      entity       : ROM_user
-      cflags       : -Iesw/include --verbose
+      file         : hdl/csr/cluster_id.hjson
+      name         : cluster_id
+      copy         : hdl/csr
       logical_name : asylum
+
+  #---------------------------------------
+  # ROM_compute : ROM of each hart of Bedlam_compute
+  #---------------------------------------
+  gen_esw:
+  #---------------------------------------
+    generator : rvcc_gen
+    parameters:
+      type         : c
+      entity       : ROM_compute
+      start_file   : esw/system/start.S
+      link_file    : esw/system/link.ld
+      logical_name : asylum
+      # Parameters of each target
+      file         : esw/test/test_boot.c
+      cflags       : -Iesw/include -DNB_HART=2
+
+#=========================================
+filesets:
+#=========================================
+
+  #---------------------------------------
+  hdl:
+  #---------------------------------------
+    files        :
+      - hdl/Bedlam_pkg.vhd
+      - hdl/Bedlam_compute.vhd
+      - hdl/Bedlam_connectivity.vhd
+      - hdl/Bedlam_top.vhd
+    file_type    : vhdlSource-2008
+    logical_name : asylum
+    depend       :
+      - ">=asylum:utils:generators:2.13.0"    # rvcc_gen : start_file, link_file
+      - ">=asylum:utils:pkg:1.14.0"           # sbi_addrs_t of any width
+      - ">=asylum:target:techmap:1.0.0"       # Pads, synchronizers
+      - ">=asylum:infrastructure:icn:1.6.0"   # sbi_cdc
+      - ">=asylum:processor:WardRV:1.8.16"    # NB_HART of WardRV_debug
+      - ">=asylum:debug:jtag:1.4.0"           # JTAG_INI_NULL
+      - ">=asylum:system:GIC:3.0.0"
+      - ">=asylum:component:GPIO:2.2.0"
+      - ">=asylum:component:ram:1.4.0"        # SIM_RANDOM_INIT
+      - ">=asylum:communication:uart:4.0.0"
+      - ">=asylum:communication:SPI:4.0.0"    # Interrupt, 4 chip selects
+      - ">=asylum:communication:I2C:3.0.0"    # Interrupt
+      - ">=asylum:component:timer:4.1.0"
+      - ">=asylum:component:PWM:1.0.0"
+      - ">=asylum:component:crc:1.2.0"
+      - ">=asylum:system:spinlock:1.0.2"
+      - ">=asylum:system:mailbox:2.0.0"       # Two clocks in sbi_mailbox_axis
+
+  #---------------------------------------
+  sim_common:
+  #---------------------------------------
+    files        :
+      - sim/common/tb_Bedlam_dmi_pkg.vhd
+      - sim/common/tb_Bedlam_cycles_pkg.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+      - ">=asylum:verification:uvvm:1.1.0"    # jtag_bfm_pkg
+
+  #---------------------------------------
+  sim_compute:
+  #---------------------------------------
+    files        :
+      - sim/compute/tb_Bedlam_compute_pkg.vhd
+      - sim/compute/tb_Bedlam_compute_in_pkg.vhd
+      - sim/compute/tb_Bedlam_compute_debug_pkg.vhd
+      - sim/compute/tb_Bedlam_compute_tests_pkg.vhd
+      - sim/compute/tb_Bedlam_compute.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+
+  #---------------------------------------
+  sim_connectivity:
+  #---------------------------------------
+    files        :
+      - sim/connectivity/tb_Bedlam_connectivity_pkg.vhd
+      - sim/connectivity/tb_Bedlam_connectivity_tests_pkg.vhd
+      - sim/connectivity/tb_Bedlam_connectivity.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+
+  #---------------------------------------
+  sim_mesh:
+  #---------------------------------------
+    files        :
+      - sim/mesh/tb_Bedlam_mesh.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+
+  #---------------------------------------
+  sim_top:
+  #---------------------------------------
+    files        :
+      - sim/top/tb_Bedlam_top.vhd
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+
+  #---------------------------------------
+  # openocd/gdb_lib.py comes from asylum:processor:WardRV
+  #---------------------------------------
+  sim_openocd:
+  #---------------------------------------
+    files        :
+      - sim/openocd/tb_Bedlam_openocd.vhd
+      - sim/openocd/bedlam.cfg : {file_type : user, copyto : openocd/bedlam.cfg}
+      - sim/openocd/bedlam.py  : {file_type : user, copyto : openocd/bedlam.py}
+    file_type    : vhdlSource-2008
+    depend       :
+      - bitvis:verification:uvvm
+      - ">=asylum:verification:openocd:1.0.0" # rbb_jtag, cosim.sh
+
+  #---------------------------------------
+  syn:
+  #---------------------------------------
+    # ghdl_synth.sh / ghdl_synth.mk (pre_run hook of lint_ghdl_synth_*)
+    depend       :
+      - asylum:utils:ghdl_synth
+
+#=========================================
+targets:
+#=========================================
+
+  #---------------------------------------
+  default: &default
+  #---------------------------------------
+    description     : Default Target
+    filesets        : [hdl]
+    toplevel        : asylum.Bedlam_compute
+    default_tool    : ghdl
+    generate        : [gen_csr, gen_esw]
+
+  #---------------------------------------
+  # Lint : -Wall analysis and elaboration (empty simulation)
+  #---------------------------------------
+  lint_ghdl : &lint_ghdl
+    << : *default
+    description     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_compute)
+    filesets_append : [syn]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed"]
+
+  #---------------------------------------
+  # Synthesis check : -Wall analysis, ghdl --synth -Wall and elaboration
+  # (no simulation) of Bedlam_compute with the generics of the target.
+  # The pre_run hook (ghdl_synth.sh of asylum:utils:ghdl_synth) adds
+  # ghdl_synth.mk to the edalize Makefile.
+  # FuseSoC merges tools in depth : analyze_options comes from lint_ghdl.
+  #---------------------------------------
+  lint_ghdl_synth_compute_2h : &lint_ghdl_synth
+    << : *lint_ghdl
+    description     : Synthesis check of Bedlam_compute, 2 harts
+    parameters      : [NB_HART=2]
+    tools :
+      ghdl :
+        run_options     : ["--no-run"]
+    hooks :
+      pre_run : [ghdl_synth]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_1h :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 1 hart
+    parameters      : [NB_HART=1]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_4h :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 4 harts
+    parameters      : [NB_HART=4]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_4h_debug :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 4 harts and their debug unit
+    parameters      : [NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_2h_small :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 2 harts, the smallest ones
+    parameters      : [NB_HART=2, RV32E=true, ALU_WIDTH=8, SHIFT_STEP=1, RF_READ_PORTS=1]
+
+  #---------------------------------------
+  lint_ghdl_synth_compute_2h_mc :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_compute, 2 harts with M and C
+    parameters      : [NB_HART=2, M=true, C=true]
+
+  #---------------------------------------
+  lint_ghdl_connectivity :
+  #---------------------------------------
+    << : *lint_ghdl
+    description     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_connectivity)
+    toplevel        : asylum.Bedlam_connectivity
+
+  #---------------------------------------
+  lint_ghdl_synth_connectivity :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_connectivity
+    toplevel        : asylum.Bedlam_connectivity
+    parameters      : []
+
+  #---------------------------------------
+  lint_ghdl_top :
+  #---------------------------------------
+    << : *lint_ghdl
+    description     : Lint with GHDL (-Wall analysis and elaboration of Bedlam_top)
+    toplevel        : asylum.Bedlam_top
+
+  #---------------------------------------
+  lint_ghdl_synth_top :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_top, 2 harts
+    toplevel        : asylum.Bedlam_top
+    parameters      : [NB_HART=2]
+
+  #---------------------------------------
+  lint_ghdl_synth_top_debug :
+  #---------------------------------------
+    << : *lint_ghdl_synth
+    description     : Synthesis check of Bedlam_top, 2 harts and their debug unit
+    toplevel        : asylum.Bedlam_top
+    parameters      : [NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  # tb_Bedlam_compute : one target per scenario (TEST) and number of harts.
+  # esw/test/test_<TEST>.c is the program of the harts. Keep test_ : the
+  # generated files have the name of the program, ram.c would give a second
+  # ram_pkg.vhd
+  #---------------------------------------
+  _sim_compute : &sim_compute
+    << : *default
+    description     : Simulation of Bedlam_compute (UVVM) - base of sim_compute_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_common, sim_compute]
+    toplevel        : tb_Bedlam_compute
+    parameters      : [TEST=boot, NB_HART=2]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_compute_1h_boot :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - mhartid, .bss cleared before every main
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=boot, NB_HART=1]
+
+  #---------------------------------------
+  sim_compute_2h_boot :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mhartid, .bss cleared before every main
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=boot, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_stack :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=stack, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_ram :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ram, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_ext :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ext, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_ext_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses outside the cluster, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ext, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_compute_2h_local :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local and global addresses
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_local.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=local, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_in :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_in_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_compute_2h_in_wait :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in_wait.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in_wait, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_in_wait_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in_wait.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in_wait, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_compute_2h_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster alone during the accesses of the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_reset_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster alone during the accesses of the clusters, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_compute_2h_gic :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gic, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_swirq :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=swirq, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_link :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=link, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_link_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, slow clock of the links
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=link, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_compute_2h_isa :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, default options
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=isa, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_isa_rv32e :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, RV32E
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32e_zicsr -mabi=ilp32e}]
+    parameters      : [TEST=isa, NB_HART=2, RV32E=true]
+
+  #---------------------------------------
+  sim_compute_2h_isa_zmmul :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, ZMMUL
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32i_zicsr_zmmul -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, ZMMUL=true]
+
+  #---------------------------------------
+  sim_compute_2h_isa_m :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, M
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32im_zicsr -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, M=true]
+
+  #---------------------------------------
+  sim_compute_2h_isa_c :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, C
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -march=rv32ic_zicsr -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, C=true]
+
+  #---------------------------------------
+  sim_compute_1h_cycles :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, default options
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1]
+
+  #---------------------------------------
+  sim_compute_1h_cycles_alu_width :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, ALU_WIDTH = 8
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1, ALU_WIDTH=8]
+
+  #---------------------------------------
+  sim_compute_1h_cycles_shift_step :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, SHIFT_STEP = 4
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1, SHIFT_STEP=4]
+
+  #---------------------------------------
+  sim_compute_1h_cycles_rf_read_ports :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 1 hart - cycles per instruction, RF_READ_PORTS = 1
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=cycles, NB_HART=1, RF_READ_PORTS=1]
+
+  #---------------------------------------
+  sim_compute_4h_boot :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_boot.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=boot, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_stack :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - one stack per hart
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_stack.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=stack, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_ram :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ram.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=ram, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_ext :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - 32-bit addresses of the accesses outside the cluster
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=ext, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_local :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - place of the cluster on the grid, its targets at their local and global addresses
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_local.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=local, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_in :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=in, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_in_wait :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses from the other clusters while every hart waits for them
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in_wait.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=in_wait, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_gic :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - masks of each hart on the common interrupt lines
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_gic.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=gic, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_swirq :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_swirq.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=swirq, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_link :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - mailbox of each face, interrupt of the links
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=link, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_2h_debug_halt :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - each hart halted then resumed through JTAG, the others run
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_halt, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_2h_debug_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_reset, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_2h_debug_bus :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses to the bus through JTAG, every target, the harts run
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_bus, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_2h_debug_bus_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_bus_reset, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_halt :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - each hart halted then resumed through JTAG, the others run
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_halt, NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - reset of the cluster through JTAG, the debug unit keeps its state
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_reset, NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_bus :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - accesses to the bus through JTAG, every target, the harts run
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_bus, NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_compute_4h_debug_bus_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 4 harts - access to the bus through JTAG during the reset of the cluster, content of the RAM
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=debug_bus_reset, NB_HART=4, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  # OpenOCD + GDB co-simulation (tb_Bedlam_openocd), one target per scenario
+  # (TEST : function test_<TEST> of sim/openocd/bedlam.py) and number of
+  # harts. Needs gcc, openocd and gdb-multiarch
+  #---------------------------------------
+  _sim_compute_openocd : &sim_openocd
+    << : *default
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - base of sim_compute_*_openocd_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_openocd]
+    toplevel        : tb_Bedlam_openocd
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+    hooks :
+      pre_build     : [cosim_build]
+      pre_run       : [cosim_start]
+      post_run      : [cosim_check]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_reset :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - reset of the cluster, every hart halts on its first instruction
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_breakpoint :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=breakpoint, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_step :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - stepi and finish on hart 0
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=step, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_ram :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM written and read from the thread of each hart
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ram, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_openocd_bus :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=bus, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_reset :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - reset of the cluster, every hart halts on its first instruction
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=reset, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_breakpoint :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - breakpoints, the other harts halt too
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=breakpoint, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_step :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - stepi and finish on hart 0
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=step, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_ram :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM written and read from the thread of each hart
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=ram, NB_HART=4]
+
+  #---------------------------------------
+  sim_compute_4h_openocd_bus :
+  #---------------------------------------
+    << : *sim_openocd
+    description     : OpenOCD + GDB co-simulation of Bedlam_compute - 4 harts - RAM read and written while the harts run
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_debug.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=bus, NB_HART=4]
+
+  #---------------------------------------
+  # tb_Bedlam_connectivity : one target per scenario (TEST). No program runs,
+  # gen_esw is only for the compute cluster, in the same fileset
+  #---------------------------------------
+  _sim_connectivity : &sim_connectivity
+    << : *default
+    description     : Simulation of Bedlam_connectivity (UVVM) - base of sim_connectivity_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_connectivity]
+    toplevel        : tb_Bedlam_connectivity
+    parameters      : [TEST=map]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_connectivity_map :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, addresses without peripheral
+    parameters      : [TEST=map]
+
+  #---------------------------------------
+  sim_connectivity_map_icn_slow :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, slow clock of the bus
+    parameters      : [TEST=map, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_connectivity_reset :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - reset values of the registers of each peripheral and of the pins
+    parameters      : [TEST=reset]
+
+  #---------------------------------------
+  sim_connectivity_reset_icn_slow :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - reset values, slow clock of the bus
+    parameters      : [TEST=reset, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_connectivity_gpio :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
+    parameters      : [TEST=gpio]
+
+  #---------------------------------------
+  sim_connectivity_gpio_icn_slow :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank, slow clock of the bus
+    parameters      : [TEST=gpio, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_connectivity_uart :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - bytes through a cable, baud rate, CTS# and RTS#, interrupt
+    parameters      : [TEST=uart]
+
+  #---------------------------------------
+  sim_connectivity_spi :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - a byte exchanged with each of the 4 slaves, interrupt
+    parameters      : [TEST=spi]
+
+  #---------------------------------------
+  sim_connectivity_i2c :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz, interrupt
+    parameters      : [TEST=i2c]
+
+  #---------------------------------------
+  sim_connectivity_timer :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - period between two interrupts
+    parameters      : [TEST=timer]
+
+  #---------------------------------------
+  sim_connectivity_pwm :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - period and high time of the pin
+    parameters      : [TEST=pwm]
+
+  #---------------------------------------
+  sim_connectivity_crc :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - CRC-16 of Modbus
+    parameters      : [TEST=crc]
+
+  #---------------------------------------
+  sim_connectivity_spinlock :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
+    parameters      : [TEST=spinlock]
+
+  #---------------------------------------
+  sim_connectivity_link :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - each face goes through to the opposite one
+    parameters      : [TEST=link]
+
+  #---------------------------------------
+  # tb_Bedlam_mesh : a connectivity cluster and four compute clusters, one
+  # program for all
+  #---------------------------------------
+  sim_mesh_link : &sim_mesh
+  #---------------------------------------
+    << : *default
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor, one clock per cluster
+    filesets_append : [sim_mesh]
+    toplevel        : tb_Bedlam_mesh
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_link.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : []
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_mesh_bus :
+  #---------------------------------------
+    << : *sim_mesh
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_bus.c, cflags : -Iesw/include -DNB_HART=1}]
+
+  #---------------------------------------
+  sim_mesh_bus_icn_slow :
+  #---------------------------------------
+    << : *sim_mesh
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, slow clock of the bus
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_bus.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_mesh_link_icn_slow :
+  #---------------------------------------
+    << : *sim_mesh
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, slow clock of the links
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_link.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [ICN_PERIOD=53]
+
+  #---------------------------------------
+  # tb_Bedlam_top : the harts use the pins. One target per scenario (TEST) and
+  # number of harts
+  #---------------------------------------
+  _sim_top : &sim_top
+    << : *default
+    description     : Simulation of Bedlam_top (UVVM) - base of sim_top_*, leading _ keeps it out of the CI and of nonreg_sim
+    filesets_append : [sim_common, sim_top]
+    toplevel        : tb_Bedlam_top
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2]
+    tools :
+      ghdl :
+        analyze_options : ["-Wall","-fsynopsys","-frelaxed","--no-vital-checks"]
+        run_options     : ["--ieee-asserts=disable"]
+
+  #---------------------------------------
+  sim_top_1h_hello :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 1 hart - a line on the UART
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [TEST=hello, NB_HART=1]
+
+  #---------------------------------------
+  sim_top_2h_hello :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, kept whole by a lock
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_hello_icn_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, slow clock of the bus
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_top_2h_hello_compute_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, slow clock of the harts
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2, COMPUTE_PERIOD=61]
+
+  #---------------------------------------
+  sim_top_4h_hello :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 4 harts - a line of each hart on the UART, kept whole by a lock
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=4}]
+    parameters      : [TEST=hello, NB_HART=4]
+
+  #---------------------------------------
+  sim_top_2h_address :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - places of the clusters, places without cluster, CRC, spinlock
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_address.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=address, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_isa_rv32ec_zmmul :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, RV32E, ZMMUL and C
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -DTEST_TOP -march=rv32ec_zicsr_zmmul -mabi=ilp32e}]
+    parameters      : [TEST=isa, NB_HART=2, RV32E=true, ZMMUL=true, C=true]
+
+  #---------------------------------------
+  sim_top_2h_isa_m :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, M
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_isa.c, cflags : -Iesw/include -DNB_HART=2 -DTEST_TOP -march=rv32im_zicsr -mabi=ilp32}]
+    parameters      : [TEST=isa, NB_HART=2, M=true]
+
+  #---------------------------------------
+  sim_top_1h_cycles_alu_width :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, ALU_WIDTH = 8
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1 -DTEST_TOP}]
+    parameters      : [TEST=cycles, NB_HART=1, ALU_WIDTH=8]
+
+  #---------------------------------------
+  sim_top_1h_cycles_shift_step_rf_read_ports :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, SHIFT_STEP = 4 and RF_READ_PORTS = 1
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_cycles.c, cflags : -Iesw/include -DNB_HART=1 -DTEST_TOP}]
+    parameters      : [TEST=cycles, NB_HART=1, SHIFT_STEP=4, RF_READ_PORTS=1]
+
+  #---------------------------------------
+  sim_top_2h_gpio :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_gpio_same_clock :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, the same clock everywhere
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2, COMPUTE_PERIOD=20, ICN_PERIOD=20, CONNECTIVITY_PERIOD=20]
+
+  #---------------------------------------
+  sim_top_2h_gpio_icn_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, slow clock of the bus
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_top_2h_gpio_compute_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, slow clock of the harts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2, COMPUTE_PERIOD=61]
+
+  #---------------------------------------
+  sim_top_2h_uart :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - echo by the interrupt of the UART, CTS# and RTS#
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_uart.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=uart, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_spi :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a byte exchanged with each of the 4 slaves, one on 8 data lines, interrupt
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_spi.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=spi, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_i2c :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM), interrupt
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_i2c.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=i2c, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_timer :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - interrupt of the timer
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_timer.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=timer, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_pwm :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - period and high time of the pin
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_pwm.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=pwm, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_reset :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - reset pin, it does not wait for the clock
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_reset.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_debug_reset :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - reset by the debugger, peripherals included
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_reset.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_reset, NB_HART=2, DEBUG_ENABLE=true]
+
+  #---------------------------------------
+  sim_top_2h_debug_bus :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins read and written through JTAG
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_reset.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=debug_bus, NB_HART=2, DEBUG_ENABLE=true]
 
 #=========================================
 scripts:
@@ -42,86 +1130,101 @@ scripts:
     cmd : [bash, ghdl_synth.sh]
 
   #---------------------------------------
-  # pre_run hook of syn_* (cwd = work_root)
+  # Hooks of sim_compute_*_openocd (rbb/ : asylum:verification:openocd)
   #---------------------------------------
-  yosys_synth :
-    cmd : [bash, yosys_synth.sh]
-    
-#=========================================
-filesets:
-#=========================================
+  cosim_build :
+    cmd : [bash, rbb/cosim.sh, build]
 
-  #---------------------------------------
-  files_hdl:
-  #---------------------------------------
-    files:
-      - hdl/cpu_wrapper.vhd
-      - hdl/PicoSoC_pkg.vhd
-      - hdl/PicoSoC_clkrst.vhd
-      - hdl/PicoSoC_pads.vhd
-      - hdl/PicoSoC_hwla.vhd
-      - hdl/PicoSoC_jtag_over_uart.vhd
-      - hdl/Bedlam_top.vhd
-      - hdl/PicoSoC_user.vhd
-      - tools/hwla/hwla_wardrv_fsm.args : {file_type: user, copyto: hwla/hwla_wardrv_fsm.args}
-    file_type: vhdlSource-2008
-    logical_name: asylum
-    depend:
-      - ">=asylum:utils:pkg:1.13.0"
-      - ">=asylum:target:techmap:1.0.0"
-      - ">=asylum:component:clock_divider:1.0.0"
-      - ">=asylum:component:GPIO:1.0.0"
-      - ">=asylum:component:crc:1.0.0"
-      - ">=asylum:communication:uart:4.0.0"
-      - ">=asylum:communication:SPI:3.0.0"
-      - ">=asylum:infrastructure:icn:1.0.0"
-      - ">=asylum:system:GIC:2.0.0"
-      - ">=asylum:system:spinlock:1.0.0"
-      - ">=asylum:system:mailbox:1.1.0"
-      - ">=asylum:communication:I2C:2.0.0"
-      - ">=asylum:component:PWM:1.0.0"
-      - ">=asylum:debug:HWLA:3.1.0"
-      - ">=asylum:debug:jtag:1.4.0"
-      - ">=asylum:component:fifo:1.0.0"
-      - ">=asylum:component:timer:2.0.0"
-      - ">=asylum:component:ram:1.2.0"
-      - ">=asylum:processor:WardRV:1.8.15"
+  cosim_start :
+    cmd : [bash, rbb/cosim.sh, start, openocd/bedlam.cfg, openocd/bedlam.py]
 
-  #---------------------------------------
-  syn:
-  #---------------------------------------
-    depend:
-      - asylum:utils:ghdl_synth
+  cosim_check :
+    cmd : [bash, rbb/cosim.sh, check]
 
 #=========================================
-targets:
+parameters :
 #=========================================
 
-  #---------------------------------------
-  default:
-  #---------------------------------------
-    description: Bedlam SoC, WardRV firmware and default configuration
-    filesets:
-      - files_hdl
-    toplevel: Bedlam_top
-    default_tool: ghdl
-    generate:
-      - gen_wardrv_user_identity
+  NB_HART :
+    description : Number of harts of the compute cluster
+    datatype    : int
+    default     : 2
+    paramtype   : generic
+
+  DEBUG_ENABLE :
+    description : Debug unit of the compute cluster
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  RV32E :
+    description : Harts with 16 registers
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  ZMMUL :
+    description : Harts with multiplications
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  M :
+    description : Harts with multiplications and divisions
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  C :
+    description : Harts with compressed instructions
+    datatype    : bool
+    default     : false
+    paramtype   : generic
+
+  ALU_WIDTH :
+    description : Bits computed by the ALU of the harts per cycle
+    datatype    : int
+    default     : 32
+    paramtype   : generic
+
+  SHIFT_STEP :
+    description : Largest shift per pass of the ALU of the harts
+    datatype    : int
+    default     : 32
+    paramtype   : generic
+
+  RF_READ_PORTS :
+    description : Read ports of the registers of the harts
+    datatype    : int
+    default     : 2
+    paramtype   : generic
 
   #---------------------------------------
-  lint_ghdl_synth:
+  COMPUTE_PERIOD :
   #---------------------------------------
-    description: Analyze and synthesize-check Bedlam_top with GHDL
-    filesets:
-      - files_hdl
-      - syn
-    toplevel: asylum.Bedlam_top
-    default_tool: ghdl
-    generate:
-      - gen_wardrv_user_identity
-    tools:
-      ghdl:
-        analyze_options: ["-Wall", "-fsynopsys", "-frelaxed"]
-        run_options: ["--no-run"]
-    hooks:
-      pre_run: [ghdl_synth]
+    description : Period in ns of the clock of the compute cluster (tb_Bedlam_top)
+    datatype    : int
+    default     : 17
+    paramtype   : generic
+
+  #---------------------------------------
+  ICN_PERIOD :
+  #---------------------------------------
+    description : Period in ns of the clock of the bus and of the links between the clusters (testbenches)
+    datatype    : int
+    default     : 13
+    paramtype   : generic
+
+  #---------------------------------------
+  CONNECTIVITY_PERIOD :
+  #---------------------------------------
+    description : Period in ns of the clock of the connectivity cluster (tb_Bedlam_top)
+    datatype    : int
+    default     : 25
+    paramtype   : generic
+
+  TEST :
+    description : Scenario of the testbench (names in sim/compute/tb_Bedlam_compute_tests_pkg.vhd, sim/connectivity/tb_Bedlam_connectivity_tests_pkg.vhd, sim/top/tb_Bedlam_top.vhd and sim/openocd/bedlam.py)
+    datatype    : str
+    default     : boot
+    paramtype   : generic

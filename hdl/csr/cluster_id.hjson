@@ -1,0 +1,42 @@
+{
+    name      : "cluster_id",
+    width     : 8,
+    desc      : "Place of the cluster on the grid"
+    interface : "sbi"
+
+    registers : [
+
+        {
+            name         : "x",
+            address      : "x0",
+            desc         : "X of the cluster, bits 31:28 of its addresses",
+            swaccess     : "ro",
+            hwaccess     : "wo",
+            hwtype       : "ext",
+
+            fields: [
+                {
+                    name: "value",
+                    bits: "3:0",
+                    desc: "0 (west) to 15 (east)"
+                },
+            ]
+        },
+        {
+            name         : "y",
+            address      : "x1",
+            desc         : "Y of the cluster, bits 27:24 of its addresses",
+            swaccess     : "ro",
+            hwaccess     : "wo",
+            hwtype       : "ext",
+
+            fields: [
+                {
+                    name: "value",
+                    bits: "3:0",
+                    desc: "0 (south) to 15 (north)"
+                },
+            ]
+        },
+    ]
+}

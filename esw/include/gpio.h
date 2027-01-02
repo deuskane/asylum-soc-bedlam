@@ -1,30 +1,30 @@
 //-----------------------------------------------------------------------------
-// Title      : Macro for gpio
-// Project    : Asylum
+// Title      : GPIO
+// Project    : Bedlam
 //-----------------------------------------------------------------------------
 // File       : gpio.h
 // Author     : mrosiere
 //-----------------------------------------------------------------------------
-// Description:
-//-----------------------------------------------------------------------------
-// Copyright (c) 2025
+// Copyright (c) 2027
 //-----------------------------------------------------------------------------
 // Revisions  :
 // Date        Version  Author   Description
-// 2025-06-14  1.0      mrosiere Created
-// 2026-06-26  1.1      mrosiere Use include from regtool
+// 2027-01-01  1.0      mrosiere Created
 //-----------------------------------------------------------------------------
 
 #ifndef _gpio_h_
 #define _gpio_h_
 
+#include "cpu.h"
 #include "GPIO_irq_csr.h"
 
-#define GPIO_OUTPUT         0xFF
-#define GPIO_INPUT          0x00
+// _BA_ : one bank of 8 pins
+#define gpio_dir(_BA_,_OUTPUTS_)       PORT_WR(_BA_,GPIO_IRQ_DATA_OE,_OUTPUTS_)  // 1 : output
+#define gpio_wr(_BA_,_DATA_)           PORT_WR(_BA_,GPIO_IRQ_DATA,_DATA_)
+#define gpio_rd(_BA_)                  PORT_RD(_BA_,GPIO_IRQ_DATA)
 
-#define gpio_setup(_BA_,_OE_) PORT_WR(_BA_,GPIO_IRQ_DATA_OE,GPIO_##_OE_)
-#define gpio_rd(_BA_)         PORT_RD(_BA_,GPIO_IRQ_DATA)
-#define gpio_wr(_BA_,_DATA_)  PORT_WR(_BA_,GPIO_IRQ_DATA,_DATA_)
+// Interrupt on both edges of the pins _MSK_
+#define gpio_it_setup(_BA_,_MSK_)      do { PORT_WR(_BA_,GPIO_IRQ_ISR,0xFF); PORT_WR(_BA_,GPIO_IRQ_IMR,_MSK_); } while (0)
+#define gpio_it_clr(_BA_,_MSK_)        PORT_WR(_BA_,GPIO_IRQ_ISR,_MSK_)
 
 #endif
