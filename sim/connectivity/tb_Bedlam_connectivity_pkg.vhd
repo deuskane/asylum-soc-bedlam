@@ -13,6 +13,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Clock of the bus
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -42,6 +43,9 @@ package tb_Bedlam_connectivity_pkg is
   -- Generics of the DUT
   constant C_CLOCK_FREQ  : positive := 50_000_000;
   constant C_CLK_PERIOD  : time     := 1 sec / C_CLOCK_FREQ;
+  constant C_ICN_MIN     : time     := 13 ns;       -- Fastest clock of the bus
+  constant C_ICN_MAX     : time     := 53 ns;       -- Slowest one
+  constant C_RESET       : time     := 6*C_ICN_MAX; -- More than 5 cycles of the slowest clock
   constant C_BAUD_RATE   : positive := 1_000_000;
   constant C_BAUD_PERIOD : time     := 1 sec / C_BAUD_RATE;
   constant C_NB_GPIO     : positive := 3;
@@ -125,7 +129,7 @@ package tb_Bedlam_connectivity_pkg is
     ,x"00000080", x"00000091", x"00000111", x"00001025", x"00020033", x"00100052", x"00400001");
 
   -----------------------------------------------------------------------------
-  -- Helpers
+  -- Helpers. clk : clock of the bus
   -----------------------------------------------------------------------------
   procedure do_reset
     (signal   clk      : in    std_logic
@@ -187,12 +191,13 @@ end package tb_Bedlam_connectivity_pkg;
 package body tb_Bedlam_connectivity_pkg is
 
   -- One wait state for the arbitration of the ICN, one for the slowest register
-  -- (data of the CRC). More is a FIFO access that waits : an error here, it stops
-  -- the bus
+  -- (data of the CRC), and the crossings of the clocks of this access and of the
+  -- end of the previous one, 8 cycles of each clock. More is a FIFO access that
+  -- waits : an error here, it stops the bus
   function sbi_config return t_sbi_bfm_config is
     variable config    : t_sbi_bfm_config := C_SBI_BFM_CONFIG_DEFAULT;
   begin
-    config.max_wait_cycles          := 2;
+    config.max_wait_cycles          := (10*C_CLK_PERIOD + 8*C_ICN_MIN) / C_ICN_MIN;
     config.max_wait_cycles_severity := error;
     return config;
   end function sbi_config;
@@ -210,7 +215,7 @@ package body tb_Bedlam_connectivity_pkg is
     ) is
   begin
     arst_b <= '0';
-    wait for 5*C_CLK_PERIOD;
+    wait for C_RESET;
     wait until falling_edge(clk);
     arst_b <= '1';
     wait until rising_edge(clk);

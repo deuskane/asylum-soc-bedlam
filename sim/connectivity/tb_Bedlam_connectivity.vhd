@@ -16,6 +16,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Clock of the bus
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -32,6 +33,7 @@ use     bitvis_vip_i2c.i2c_bfm_pkg.all;
 
 library asylum;
 use     asylum.sbi_pkg.all;
+use     asylum.techmap_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 library work;
@@ -41,6 +43,7 @@ use     work.tb_Bedlam_connectivity_tests_pkg.all;
 entity tb_Bedlam_connectivity is
   generic
     (TEST             : string   := "map" -- Scenario (C_TESTS)
+    ;ICN_PERIOD       : positive := 13    -- Period in ns of the clock of the bus, 20 for the DUT
     );
 end entity tb_Bedlam_connectivity;
 
@@ -48,7 +51,11 @@ architecture sim of tb_Bedlam_connectivity is
 
   signal   clk          : std_logic := '0';
   signal   clk_ena      : boolean   := true;
-  signal   arst_b       : std_logic := '0';
+  signal   clk_icn      : std_logic := '0';
+  signal   arst_b       : std_logic := '0'; -- Reset of the DUT, asynchronous
+  signal   arst_b_icn   : std_logic := '0'; -- Reset of the bus, asynchronous
+  signal   arst_b_sync  : std_logic;        -- Released on clk
+  signal   arst_b_icn_sync : std_logic;     -- Released on clk_icn
   signal   its          : its_t;
 
   signal   sbi_if       : t_sbi_if (addr (BEDLAM_ADDR_WIDTH-1 downto 0),
@@ -83,7 +90,16 @@ architecture sim of tb_Bedlam_connectivity is
 
 begin
 
-  clock_generator(clk, clk_ena, C_CLK_PERIOD, "TB Clock");
+  clock_generator(clk    , clk_ena, C_CLK_PERIOD   , "Clock of the DUT");
+  clock_generator(clk_icn, clk_ena, ICN_PERIOD*1 ns, "Clock of the bus");
+
+  arst_b_icn <= '1' after C_RESET;
+
+  ins_arst_b_sync : sync2dffrn
+    port map (clk_i => clk    , arst_b_i => arst_b    , d_i => '1', q_o => arst_b_sync);
+
+  ins_arst_b_icn_sync : sync2dffrn
+    port map (clk_i => clk_icn, arst_b_i => arst_b_icn, d_i => '1', q_o => arst_b_icn_sync);
 
   -----------------------------------------------------------------------------
   -- DUT
@@ -97,7 +113,9 @@ begin
     )
     port map
     (clk_i            => clk
-    ,arst_b_i         => arst_b
+    ,arst_b_i         => arst_b_sync
+    ,clk_icn_i        => clk_icn
+    ,arst_b_icn_i     => arst_b_icn_sync
     ,sbi_ini_i        => sbi_ini
     ,sbi_tgt_o        => sbi_tgt
     ,its_o            => its
@@ -179,9 +197,9 @@ begin
     log(ID_LOG_HDR, "TEST " & TEST, C_TB_SCOPE);
 
     i2c_if <= init_i2c_if_signals(VOID);
-    do_reset(clk, arst_b);
+    do_reset(clk_icn, arst_b);
 
-    run_test(TEST, clk, arst_b, its, sbi_if, pins_i, pins_o, i2c_if, link_tx_ini, link_tx_tgt, link_rx_ini, link_rx_tgt);
+    run_test(TEST, clk_icn, arst_b, its, sbi_if, pins_i, pins_o, i2c_if, link_tx_ini, link_tx_tgt, link_rx_ini, link_rx_tgt);
 
     report_alert_counters(FINAL);
     std.env.stop;

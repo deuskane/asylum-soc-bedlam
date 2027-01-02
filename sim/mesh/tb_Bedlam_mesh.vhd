@@ -16,6 +16,8 @@
 --              other ones and the middle. Every hart runs esw/test/test_mesh_link.c
 --              or test_mesh_bus.c, and writes its verdict at a place of the
 --              grid without cluster.
+--              Each cluster has its own clock, and the bus another one
+--              (ICN_PERIOD)
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
@@ -23,6 +25,7 @@
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-01  1.1      mrosiere Bus between the clusters
+-- 2027-01-02  1.2      mrosiere One clock per cluster, one for the bus
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -34,16 +37,20 @@ context uvvm_util.uvvm_util_context;
 library asylum;
 use     asylum.sbi_pkg.all;
 use     asylum.icn_pkg.all;
+use     asylum.techmap_pkg.all;
 use     asylum.Bedlam_pkg.all;
 
 entity tb_Bedlam_mesh is
+  generic
+    (ICN_PERIOD       : positive := 13 -- Period in ns of the clock of the bus
+    );
 end entity tb_Bedlam_mesh;
 
 architecture sim of tb_Bedlam_mesh is
 
   constant C_TB_SCOPE    : string := "TB_BEDLAM_MESH";
-  constant C_CLK_PERIOD  : time   := 20 ns;
-  constant C_TIMEOUT     : time   := 5 ms;
+  constant C_RESET       : time   := 320 ns; -- More than 5 cycles of the slowest clock
+  constant C_TIMEOUT     : time   := 10 ms;
 
   constant C_RUNNING     : std_logic_vector(8-1 downto 0) := x"00";
   constant C_PASS        : std_logic_vector(8-1 downto 0) := x"01";
@@ -72,6 +79,15 @@ architecture sim of tb_Bedlam_mesh is
     ,BEDLAM_WEST  => 1
     ,BEDLAM_EAST  => 1);
 
+  -- Clocks of the clusters
+  type     periods_t  is array (0 to BEDLAM_NB_FACE-1) of time;
+  constant C_PERIOD_MIDDLE : time   := 17 ns;
+  constant C_PERIOD      : periods_t :=
+    (BEDLAM_NORTH => 20 ns
+    ,BEDLAM_SOUTH => 23 ns
+    ,BEDLAM_WEST  => 31 ns
+    ,BEDLAM_EAST  => 11 ns);
+
   -- Bus : the targets are the compute clusters, and last the middle
   constant MIDDLE        : natural  := BEDLAM_NB_FACE;
   constant NB_TARGET     : positive := MIDDLE+1;
@@ -83,9 +99,12 @@ architecture sim of tb_Bedlam_mesh is
     ,BEDLAM_EAST  => x"21000000"
     ,MIDDLE       => x"11000000");
 
-  signal   clk           : std_logic  := '0';
+  signal   clk_icn       : std_logic  := '0';
+  signal   clk_middle    : std_logic  := '0';
   signal   clk_ena       : boolean    := true;
-  signal   arst_b        : std_logic  := '0';
+  signal   arst_b        : std_logic  := '0'; -- Asynchronous
+  signal   arst_b_icn    : std_logic;         -- Released on clk_icn
+  signal   arst_b_middle : std_logic;         -- Released on clk_middle
   signal   verdicts      : verdicts_t := (others => C_RUNNING);
 
   signal   master_inis   : sbi_inis_t(BEDLAM_NB_FACE-1 downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
@@ -103,7 +122,14 @@ architecture sim of tb_Bedlam_mesh is
 
 begin
 
-  clock_generator(clk, clk_ena, C_CLK_PERIOD, "TB Clock");
+  clock_generator(clk_icn   , clk_ena, ICN_PERIOD*1 ns, "Clock of the bus");
+  clock_generator(clk_middle, clk_ena, C_PERIOD_MIDDLE, "Clock of the middle");
+
+  ins_arst_b_icn : sync2dffrn
+    port map (clk_i => clk_icn   , arst_b_i => arst_b, d_i => '1', q_o => arst_b_icn);
+
+  ins_arst_b_middle : sync2dffrn
+    port map (clk_i => clk_middle, arst_b_i => arst_b, d_i => '1', q_o => arst_b_middle);
 
   -----------------------------------------------------------------------------
   -- Bus between the clusters. Its internal default slave answers the verdicts
@@ -119,9 +145,9 @@ begin
     ,TARGET_ADDR_ENCODING   => "binary"
     )
     port map
-    (clk_i                  => clk
+    (clk_i                  => clk_icn
     ,cke_i                  => '1'
-    ,arst_b_i               => arst_b
+    ,arst_b_i               => arst_b_icn
     ,sbi_inis_i             => master_inis
     ,sbi_tgts_o             => master_tgts
     ,sbi_inis_o             => target_inis
@@ -133,8 +159,10 @@ begin
   -----------------------------------------------------------------------------
   ins_connectivity : Bedlam_connectivity
     port map
-    (clk_i            => clk
-    ,arst_b_i         => arst_b
+    (clk_i            => clk_middle
+    ,arst_b_i         => arst_b_middle
+    ,clk_icn_i        => clk_icn
+    ,arst_b_icn_i     => arst_b_icn
     ,sbi_ini_i        => target_inis(MIDDLE)
     ,sbi_tgt_o        => target_tgts(MIDDLE)
     ,its_o            => open
@@ -169,11 +197,18 @@ begin
   -- One compute cluster per side
   -----------------------------------------------------------------------------
   gen_compute : for side in 0 to BEDLAM_NB_FACE-1 generate
+    signal clk        : std_logic := '0';
+    signal arst_b_clk : std_logic; -- Released on clk
     signal tx_ini     : bedlam_link_inis_t;
     signal tx_tgt     : bedlam_link_tgts_t := (others => BEDLAM_LINK_TGT_NULL);
     signal rx_ini     : bedlam_link_inis_t := (others => BEDLAM_LINK_INI_NULL);
     signal rx_tgt     : bedlam_link_tgts_t;
   begin
+    clock_generator(clk, clk_ena, C_PERIOD(side), "Clock of cluster " & to_string(side));
+
+    ins_arst_b_clk : sync2dffrn
+      port map (clk_i => clk, arst_b_i => arst_b, d_i => '1', q_o => arst_b_clk);
+
     ins_compute : Bedlam_compute
       generic map
       (CLUSTER_X        => C_CLUSTER_X(side)
@@ -183,7 +218,9 @@ begin
       )
       port map
       (clk_i            => clk
-      ,arst_b_i         => arst_b
+      ,arst_b_i         => arst_b_clk
+      ,clk_icn_i        => clk_icn
+      ,arst_b_icn_i     => arst_b_icn
       ,its_i            => (others => '0')
       ,sbi_ini_o        => master_inis(side)
       ,sbi_tgt_i        => master_tgts(side)
@@ -203,9 +240,9 @@ begin
     rx_ini(C_FACE(side)) <= link_tx_ini(side);
     link_tx_tgt(side)    <= rx_tgt(C_FACE(side));
 
-    p_verdict : process (clk)
+    p_verdict : process (clk_icn)
     begin
-      if rising_edge(clk) and master_inis(side).cs = '1' and master_inis(side).we = '1' and master_inis(side).addr = C_VERDICT
+      if rising_edge(clk_icn) and master_inis(side).cs = '1' and master_inis(side).we = '1' and master_inis(side).addr = C_VERDICT
       then
         verdicts(side) <= master_inis(side).wdata;
       end if;
@@ -220,8 +257,7 @@ begin
   begin
     log(ID_LOG_HDR, "Four compute clusters around a connectivity cluster", C_TB_SCOPE);
 
-    wait for 5*C_CLK_PERIOD;
-    wait until falling_edge(clk);
+    wait for C_RESET;
     arst_b <= '1';
 
     wait until verdicts = C_ALL_PASS for C_TIMEOUT;

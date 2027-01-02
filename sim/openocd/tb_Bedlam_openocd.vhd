@@ -42,12 +42,14 @@ architecture sim of tb_Bedlam_openocd is
 
   constant C_TB_SCOPE   : string    := "TB_BEDLAM_OPENOCD";
   constant C_CLK_PERIOD : time      := 20 ns;
+  constant C_ICN_PERIOD : time      := 13 ns;
   constant C_TIMEOUT    : time      := 500 ms;
   constant C_CLUSTER_X  : natural   := 5;  -- bedlam.cfg, bedlam.py
   constant C_CLUSTER_Y  : natural   := 10;
 
   signal   clk          : std_logic := '0';
   signal   clk_ena      : boolean   := true;
+  signal   clk_icn      : std_logic := '0';
   signal   arst_b       : std_logic := '0';
 
   signal   sbi_ini      : sbi_ini_t(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
@@ -61,7 +63,8 @@ architecture sim of tb_Bedlam_openocd is
 
 begin
 
-  clock_generator(clk, clk_ena, C_CLK_PERIOD, "TB Clock");
+  clock_generator(clk    , clk_ena, C_CLK_PERIOD, "TB Clock");
+  clock_generator(clk_icn, clk_ena, C_ICN_PERIOD, "Clock of the other clusters");
   arst_b <= '0', '1' after 5*C_CLK_PERIOD;
 
   -----------------------------------------------------------------------------
@@ -78,6 +81,8 @@ begin
     port map
     (clk_i            => clk
     ,arst_b_i         => arst_b
+    ,clk_icn_i        => clk_icn
+    ,arst_b_icn_i     => arst_b
     ,its_i            => (others => '0')
     ,sbi_ini_o        => sbi_ini
     ,sbi_tgt_i        => sbi_tgt

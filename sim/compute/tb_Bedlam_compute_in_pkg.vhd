@@ -7,13 +7,15 @@
 -------------------------------------------------------------------------------
 -- Description: Scenarios of the accesses from the other clusters. The harts run
 --              esw/test/test_in.c and test_in_wait.c : each one reports the
---              address of its box, in the RAM
+--              address of its box, in the RAM.
+--              clk : clock of the other clusters
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Clock of the other clusters, scenario reset
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -54,22 +56,36 @@ package tb_Bedlam_compute_in_pkg is
     ;signal   sbi_if     : inout t_sbi_if
     );
 
+  -- reset : the cluster is reset alone, during its accesses to the other
+  -- clusters and their accesses to it. Same program as in
+  procedure test_reset
+    (constant nb_hart    : in    positive
+    ;signal   clk        : in    std_logic
+    ;signal   arst_b     : out   std_logic
+    ;signal   ext        : in    ext_t
+    ;signal   ext_cs     : in    std_logic
+    ;signal   sbi_if     : inout t_sbi_if
+    );
+
 end package tb_Bedlam_compute_in_pkg;
 
 package body tb_Bedlam_compute_in_pkg is
 
   constant C_ANSWER      : time := 20 us; -- More than the answer of a hart
 
-  -- An access waits for the turn of each hart, not more
-  function sbi_config return t_sbi_bfm_config is
+  -- An access waits for the turn of each hart and for the crossings of the
+  -- clocks, 5 cycles of each one. Not more, except during a reset
+  constant C_WAIT        : time := (3*(C_MAX_HART+1) + 5)*C_CLK_PERIOD + 5*C_ICN_MIN;
+
+  function sbi_config(max_wait : time) return t_sbi_bfm_config is
     variable config      : t_sbi_bfm_config := C_SBI_BFM_CONFIG_DEFAULT;
   begin
-    config.max_wait_cycles          := 3*(C_MAX_HART+1);
+    config.max_wait_cycles          := max_wait / C_ICN_MIN;
     config.max_wait_cycles_severity := error;
     return config;
   end function sbi_config;
 
-  constant C_SBI_CONFIG  : t_sbi_bfm_config := sbi_config;
+  constant C_SBI_CONFIG  : t_sbi_bfm_config := sbi_config(C_WAIT);
 
   procedure in_write
     (constant offset     : in    natural
@@ -87,9 +103,10 @@ package body tb_Bedlam_compute_in_pkg is
     ;constant msg        : in    string
     ;signal   clk        : in    std_logic
     ;signal   sbi_if     : inout t_sbi_if
+    ;constant config     : in    t_sbi_bfm_config := C_SBI_CONFIG
     ) is
   begin
-    sbi_check(unsigned(C_CLUSTER_BA) + offset, data, msg, clk, sbi_if, error, C_TB_SCOPE, shared_msg_id_panel, C_SBI_CONFIG);
+    sbi_check(unsigned(C_CLUSTER_BA) + offset, data, msg, clk, sbi_if, error, C_TB_SCOPE, shared_msg_id_panel, config);
   end procedure in_check;
 
   function to_byte(value : natural) return byte_t is
@@ -102,6 +119,22 @@ package body tb_Bedlam_compute_in_pkg is
   begin
     return to_integer(unsigned(ext.word(hart)(BEDLAM_OFFSET_WIDTH-1 downto 0)));
   end function box;
+
+  -- The box of each hart : written, then the answer
+  procedure check_box
+    (constant nb_hart    : in    positive
+    ;signal   clk        : in    std_logic
+    ;signal   ext        : in    ext_t
+    ;signal   sbi_if     : inout t_sbi_if
+    ) is
+  begin
+    for h in 0 to nb_hart-1 loop
+      in_check(box(ext, h), x"00", "Box of hart " & to_string(h) & " : empty", clk, sbi_if);
+      in_write(box(ext, h), to_byte(16#A0# + h), clk, sbi_if);
+      wait for C_ANSWER;
+      in_check(box(ext, h), to_byte(16#50# + h), "Box of hart " & to_string(h) & " : answer", clk, sbi_if);
+    end loop;
+  end procedure check_box;
 
   -----------------------------------------------------------------------------
   procedure test_in
@@ -120,18 +153,13 @@ package body tb_Bedlam_compute_in_pkg is
     in_check(BEDLAM_ID_OFFSET + to_integer(CLUSTER_ID_Y), to_byte(C_CLUSTER_Y), "Y of the cluster", clk, sbi_if);
 
     -- RAM
-    for h in 0 to nb_hart-1 loop
-      in_check(box(ext, h), x"00", "Box of hart " & to_string(h) & " : empty", clk, sbi_if);
-      in_write(box(ext, h), to_byte(16#A0# + h), clk, sbi_if);
-      wait for C_ANSWER;
-      in_check(box(ext, h), to_byte(16#50# + h), "Box of hart " & to_string(h) & " : answer", clk, sbi_if);
-    end loop;
+    check_box(nb_hart, clk, ext, sbi_if);
 
     -- Mailboxes : the testbench returns the bytes of each face, changed
     for f in 0 to BEDLAM_NB_FACE-1 loop
       offset := BEDLAM_LINK_OFFSET + f * 2**BEDLAM_LINK_ADDR_WIDTH;
       in_write(offset + to_integer(MAILBOX_AXIS_FIFO), to_byte(16#30# + f), clk, sbi_if);
-      wait for 10*C_CLK_PERIOD;
+      wait for 5*C_CLK_PERIOD + 10*C_ICN_MAX; -- Two FIFOs
       in_check(offset + to_integer(MAILBOX_AXIS_FIFO), to_byte(16#30# + f) xor to_byte(16#11# * 2**f), "Mailbox of face " & to_string(f), clk, sbi_if);
     end loop;
 
@@ -178,5 +206,39 @@ package body tb_Bedlam_compute_in_pkg is
     ext_hold <= '0';
     check_verdict(nb_hart, C_PASS, ext);
   end procedure test_in_wait;
+
+  -----------------------------------------------------------------------------
+  procedure test_reset
+    (constant nb_hart    : in    positive
+    ;signal   clk        : in    std_logic
+    ;signal   arst_b     : out   std_logic
+    ;signal   ext        : in    ext_t
+    ;signal   ext_cs     : in    std_logic
+    ;signal   sbi_if     : inout t_sbi_if
+    ) is
+    constant C_STEP      : time     := 11 ns;
+    constant C_NB        : positive := 50;    -- More than the time of an access
+    constant C_CONFIG    : t_sbi_bfm_config := sbi_config(C_NB*C_STEP + C_RESET + C_WAIT);
+    variable delay       : time;
+  begin
+    check_verdict(nb_hart, C_READY, ext);
+
+    for i in 0 to C_NB-1 loop
+      -- The harts start again : at each turn, they report outside the cluster
+      delay := i*C_STEP;
+      if i > 0
+      then
+        wait until ext_cs = '1' for C_TIMEOUT;
+        check_value(ext_cs, '1', TB_ERROR, "Access of a hart after the reset", C_TB_SCOPE);
+      end if;
+      arst_b <= '0' after delay, '1' after delay + C_RESET;
+      in_check(BEDLAM_ID_OFFSET + to_integer(CLUSTER_ID_X), to_byte(C_CLUSTER_X), "X of the cluster, reset after " & to_string(delay), clk, sbi_if, C_CONFIG);
+      in_check(BEDLAM_ID_OFFSET + to_integer(CLUSTER_ID_Y), to_byte(C_CLUSTER_Y), "Y of the cluster, reset after " & to_string(delay), clk, sbi_if, C_CONFIG);
+      wait for C_NB*C_STEP + C_RESET;
+    end loop;
+
+    wait for C_ANSWER;
+    check_box(nb_hart, clk, ext, sbi_if);
+  end procedure test_reset;
 
 end package body tb_Bedlam_compute_in_pkg;

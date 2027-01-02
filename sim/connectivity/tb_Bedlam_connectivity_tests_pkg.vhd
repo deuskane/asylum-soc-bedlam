@@ -14,6 +14,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Clock of the bus
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -252,7 +253,7 @@ package body tb_Bedlam_connectivity_tests_pkg is
     variable cs_b        : std_logic_vector(4-1 downto 0);
     variable data        : byte_t;
   begin
-    wr (C_PRESCALER, x"03", clk, sbi_if); -- SCLK : 8 clock cycles
+    wr (C_PRESCALER, x"0F", clk, sbi_if); -- SCLK : 32 clock cycles, more than an access
     wr (C_IMR      , C_DONE, clk, sbi_if);
 
     for s in 0 to 3 loop
@@ -267,12 +268,12 @@ package body tb_Bedlam_connectivity_tests_pkg is
       wr (C_DATA   , data , clk, sbi_if);
       wr (C_CMD    , x"70", clk, sbi_if); -- Send and receive 1 byte, then release CS#
       for i in 1 to 8 loop
-        wait until rising_edge(pins_o.spi_sclk) for 32*C_CLK_PERIOD;
+        wait until rising_edge(pins_o.spi_sclk) for 128*C_CLK_PERIOD;
         check_value(pins_o.spi_sclk'event, error, "SPI : SCLK edge " & to_string(i), C_TB_SCOPE);
         check_value(pins_o.spi_cs_b, cs_b, error, "SPI : slave " & to_string(s) & " selected", C_TB_SCOPE);
       end loop;
 
-      wait_it(BEDLAM_IT_SPI, 32*C_CLK_PERIOD, its);
+      wait_it(BEDLAM_IT_SPI, 128*C_CLK_PERIOD, its);
       check_value(pins_o.spi_cs_b, x"F", error, "SPI : slave released", C_TB_SCOPE);
       chk(C_DATA   , not data, "SPI : answer of slave " & to_string(s), clk, sbi_if);
       wr (C_ISR    , C_DONE, clk, sbi_if);

@@ -26,15 +26,19 @@ sim_compute_2h_debug_bus_reset             : Simulation of Bedlam_compute (UVVM)
 sim_compute_2h_debug_halt                  : Simulation of Bedlam_compute (UVVM) - 2 harts - each hart halted then resumed through JTAG, the others run
 sim_compute_2h_debug_reset                 : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster through JTAG, the debug unit keeps its state
 sim_compute_2h_ext                         : Simulation of Bedlam_compute (UVVM) - 2 harts - 32-bit addresses of the accesses outside the cluster
+sim_compute_2h_ext_icn_slow                : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses outside the cluster, slow clock of the bus between the clusters
 sim_compute_2h_gic                         : Simulation of Bedlam_compute (UVVM) - 2 harts - masks of each hart on the common interrupt lines
 sim_compute_2h_in                          : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, place, RAM, mailboxes, software interrupts
+sim_compute_2h_in_icn_slow                 : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, slow clock of the bus between the clusters
 sim_compute_2h_in_wait                     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
+sim_compute_2h_in_wait_icn_slow            : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them, slow clock of the bus between the clusters
 sim_compute_2h_isa                         : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, default options
 sim_compute_2h_isa_c                       : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, C
 sim_compute_2h_isa_m                       : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, M
 sim_compute_2h_isa_rv32e                   : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, RV32E
 sim_compute_2h_isa_zmmul                   : Simulation of Bedlam_compute (UVVM) - 2 harts - instruction set of the harts, ZMMUL
 sim_compute_2h_link                        : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
+sim_compute_2h_link_icn_slow               : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, slow clock of the links
 sim_compute_2h_local                       : Simulation of Bedlam_compute (UVVM) - 2 harts - place of the cluster on the grid, its targets at their local and global addresses
 sim_compute_2h_openocd_breakpoint          : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - breakpoints, the other harts halt too
 sim_compute_2h_openocd_bus                 : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - RAM read and written while the harts run
@@ -42,6 +46,8 @@ sim_compute_2h_openocd_ram                 : OpenOCD + GDB co-simulation of Bedl
 sim_compute_2h_openocd_reset               : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - reset of the cluster, every hart halts on its first instruction
 sim_compute_2h_openocd_step                : OpenOCD + GDB co-simulation of Bedlam_compute - 2 harts - stepi and finish on hart 0
 sim_compute_2h_ram                         : Simulation of Bedlam_compute (UVVM) - 2 harts - RAM shared by the harts, accesses of 8, 16 and 32 bits
+sim_compute_2h_reset                       : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster alone during the accesses of the clusters
+sim_compute_2h_reset_icn_slow              : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster alone during the accesses of the clusters, slow clock of the bus between the clusters
 sim_compute_2h_stack                       : Simulation of Bedlam_compute (UVVM) - 2 harts - one stack per hart
 sim_compute_2h_swirq                       : Simulation of Bedlam_compute (UVVM) - 2 harts - software interrupts, ring of harts
 sim_compute_4h_boot                        : Simulation of Bedlam_compute (UVVM) - 4 harts - mhartid, .bss cleared before every main
@@ -65,17 +71,22 @@ sim_compute_4h_stack                       : Simulation of Bedlam_compute (UVVM)
 sim_compute_4h_swirq                       : Simulation of Bedlam_compute (UVVM) - 4 harts - software interrupts, ring of harts
 sim_connectivity_crc                       : Simulation of Bedlam_connectivity (UVVM) - CRC-16 of Modbus
 sim_connectivity_gpio                      : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
+sim_connectivity_gpio_icn_slow             : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank, slow clock of the bus
 sim_connectivity_i2c                       : Simulation of Bedlam_connectivity (UVVM) - transfers with the I2C BFM at 100 kHz, interrupt
 sim_connectivity_link                      : Simulation of Bedlam_connectivity (UVVM) - each face goes through to the opposite one
 sim_connectivity_map                       : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, addresses without peripheral
+sim_connectivity_map_icn_slow              : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, slow clock of the bus
 sim_connectivity_pwm                       : Simulation of Bedlam_connectivity (UVVM) - period and high time of the pin
 sim_connectivity_reset                     : Simulation of Bedlam_connectivity (UVVM) - reset values of the registers of each peripheral and of the pins
+sim_connectivity_reset_icn_slow            : Simulation of Bedlam_connectivity (UVVM) - reset values, slow clock of the bus
 sim_connectivity_spi                       : Simulation of Bedlam_connectivity (UVVM) - a byte exchanged with each of the 4 slaves, interrupt
 sim_connectivity_spinlock                  : Simulation of Bedlam_connectivity (UVVM) - two locks taken and released
 sim_connectivity_timer                     : Simulation of Bedlam_connectivity (UVVM) - period between two interrupts
 sim_connectivity_uart                      : Simulation of Bedlam_connectivity (UVVM) - bytes through a cable, baud rate, CTS# and RTS#, interrupt
 sim_mesh_bus                               : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
-sim_mesh_link                              : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
+sim_mesh_bus_icn_slow                      : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, slow clock of the bus
+sim_mesh_link                              : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor, one clock per cluster
+sim_mesh_link_icn_slow                     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, slow clock of the links
 sim_top_1h_cycles_alu_width                : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, ALU_WIDTH = 8
 sim_top_1h_cycles_shift_step_rf_read_ports : Simulation of Bedlam_top (UVVM) - 1 hart - cycles per instruction, SHIFT_STEP = 4 and RF_READ_PORTS = 1
 sim_top_1h_hello                           : Simulation of Bedlam_top (UVVM) - 1 hart - a line on the UART
@@ -83,7 +94,12 @@ sim_top_2h_address                         : Simulation of Bedlam_top (UVVM) - 2
 sim_top_2h_debug_bus                       : Simulation of Bedlam_top (UVVM) - 2 harts - pins read and written through JTAG
 sim_top_2h_debug_reset                     : Simulation of Bedlam_top (UVVM) - 2 harts - reset by the debugger, peripherals included
 sim_top_2h_gpio                            : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO
+sim_top_2h_gpio_compute_slow               : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, slow clock of the harts
+sim_top_2h_gpio_icn_slow                   : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, slow clock of the bus
+sim_top_2h_gpio_same_clock                 : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, the same clock everywhere
 sim_top_2h_hello                           : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, kept whole by a lock
+sim_top_2h_hello_compute_slow              : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, slow clock of the harts
+sim_top_2h_hello_icn_slow                  : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, slow clock of the bus
 sim_top_2h_i2c                             : Simulation of Bedlam_top (UVVM) - 2 harts - bytes written and read in a slave (I2C BFM), interrupt
 sim_top_2h_isa_m                           : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, M
 sim_top_2h_isa_rv32ec_zmmul                : Simulation of Bedlam_top (UVVM) - 2 harts - instruction set of the harts, RV32E, ZMMUL and C

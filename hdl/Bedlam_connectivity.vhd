@@ -11,6 +11,8 @@
 --              The peripherals are the Asylum IPs as they are (sbi_*), the
 --              cluster only gives them an address, an interrupt line and pins.
 --              The links of the compute clusters go through it.
+--              The cluster has its own clock, clk_i. The bus between the
+--              clusters is on clk_icn_i : the crossing is here (sbi_cdc).
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
@@ -21,6 +23,8 @@
 --                               the opposite one
 -- 2027-01-01  1.2      mrosiere Only the offset of the address is decoded
 -- 2027-01-02  1.3      mrosiere Interrupt of the I2C
+-- 2027-01-02  2.0      mrosiere The bus from the other clusters (clk_icn_i) is asynchronous
+--                               to clk_i. Interrupts : registers
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -57,8 +61,13 @@ entity Bedlam_connectivity is
     ;FIFO_DEPTH       : positive               := 4          -- Depth of each FIFO of the UART, the SPI and the I2C, a power of 2
     );
   port
-    (clk_i            : in  std_logic
+    (clk_i            : in  std_logic -- Clock of the cluster
     ;arst_b_i         : in  std_logic -- asynchronous reset
+
+    -- Clock of the bus between the clusters (sbi_*). The links are wires, on
+    -- the same clock
+    ;clk_icn_i        : in  std_logic
+    ;arst_b_icn_i     : in  std_logic -- asynchronous reset
 
     -- From the compute clusters. Every access is for this cluster : only the
     -- offset of the address is decoded
@@ -66,7 +75,7 @@ entity Bedlam_connectivity is
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_o        : out sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
 
-    -- Interrupts to the compute clusters (BEDLAM_IT_*), synchronous to clk_i
+    -- Interrupts to the compute clusters (BEDLAM_IT_*) : levels, registers of clk_i
     ;its_o            : out std_logic_vector(BEDLAM_CONNECTIVITY_NB_ITS-1 downto 0)
 
     -- Links of the compute clusters, one per face (BEDLAM_NORTH,
@@ -157,7 +166,11 @@ architecture rtl of Bedlam_connectivity is
   -- I2C at 100 kHz after reset, CLOCK_FREQ up to 102 MHz
   constant I2C_PRESCALER_RATIO   : std_logic_vector(8-1 downto 0) := std_logic_vector(to_unsigned(CLOCK_FREQ/400_000-1, 8));
 
-  -- Interconnect <- compute clusters
+  -- Accesses of the compute clusters, on clk_icn_i
+  signal   in_ini                : sbi_ini_t(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
+                                             wdata(SBI_DATA_WIDTH     -1 downto 0));
+
+  -- Interconnect <- compute clusters, on clk_i
   signal   master_inis           : sbi_inis_t(0 downto 0)(addr (BEDLAM_OFFSET_WIDTH-1 downto 0),
                                                           wdata(SBI_DATA_WIDTH     -1 downto 0));
   signal   master_tgts           : sbi_tgts_t(0 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
@@ -168,20 +181,38 @@ architecture rtl of Bedlam_connectivity is
   signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
 
   signal   gpio_its              : std_logic_vector(NB_GPIO-1 downto 0);
+  signal   its                   : std_logic_vector(its_o'range);
 
 begin  -- architecture rtl
+
+  -----------------------------------------------------------------------------
+  -- From the compute clusters : clk_icn_i -> clk_i
+  -----------------------------------------------------------------------------
+  in_ini.cs    <= sbi_ini_i.cs;
+  in_ini.re    <= sbi_ini_i.re;
+  in_ini.we    <= sbi_ini_i.we;
+  in_ini.addr  <= sbi_ini_i.addr(BEDLAM_OFFSET_WIDTH-1 downto 0);
+  in_ini.wdata <= sbi_ini_i.wdata;
+
+  ins_in_cdc : sbi_cdc
+    generic map
+    (NAME                   => "IN_CONNECTIVITY"
+    )
+    port map
+    (s_clk_i                => clk_icn_i
+    ,s_arst_b_i             => arst_b_icn_i
+    ,s_sbi_ini_i            => in_ini
+    ,s_sbi_tgt_o            => sbi_tgt_o
+    ,m_clk_i                => clk_i
+    ,m_arst_b_i             => arst_b_i
+    ,m_sbi_ini_o            => master_inis(0)
+    ,m_sbi_tgt_i            => master_tgts(0)
+    );
 
   -----------------------------------------------------------------------------
   -- Interconnect. An address without peripheral is answered by its internal
   -- default slave (reads 0) : a wrong address does not stop the bus
   -----------------------------------------------------------------------------
-  master_inis(0).cs    <= sbi_ini_i.cs;
-  master_inis(0).re    <= sbi_ini_i.re;
-  master_inis(0).we    <= sbi_ini_i.we;
-  master_inis(0).addr  <= sbi_ini_i.addr(BEDLAM_OFFSET_WIDTH-1 downto 0);
-  master_inis(0).wdata <= sbi_ini_i.wdata;
-  sbi_tgt_o            <= master_tgts(0);
-
   ins_icn : sbi_icn
     generic map
     (NAME                   => "ICN_CONNECTIVITY"
@@ -228,7 +259,7 @@ begin  -- architecture rtl
       );
   end generate gen_gpio;
 
-  its_o(BEDLAM_IT_GPIO) <= or gpio_its;
+  its(BEDLAM_IT_GPIO) <= or gpio_its;
 
   -----------------------------------------------------------------------------
   -- UART
@@ -250,7 +281,7 @@ begin  -- architecture rtl
     ,uart_rx_i             => uart_rx_i
     ,uart_cts_b_i          => uart_cts_b_i
     ,uart_rts_b_o          => uart_rts_b_o
-    ,it_o                  => its_o(BEDLAM_IT_UART)
+    ,it_o                  => its(BEDLAM_IT_UART)
     ,debug_o               => open
     );
 
@@ -279,7 +310,7 @@ begin  -- architecture rtl
     ,io_o                  => spi_io_o
     ,io_i                  => spi_io_i
     ,io_oe_o               => spi_io_oe_o
-    ,it_o                  => its_o(BEDLAM_IT_SPI)
+    ,it_o                  => its(BEDLAM_IT_SPI)
     );
 
   -----------------------------------------------------------------------------
@@ -304,7 +335,7 @@ begin  -- architecture rtl
     ,sda_i                 => i2c_sda_i
     ,sda_o                 => i2c_sda_o
     ,sda_oe_o              => i2c_sda_oe_o
-    ,it_o                  => its_o(BEDLAM_IT_I2C)
+    ,it_o                  => its(BEDLAM_IT_I2C)
     );
 
   -----------------------------------------------------------------------------
@@ -322,7 +353,7 @@ begin  -- architecture rtl
     ,timer_disable_i       => '0'
     ,timer_clear_i         => '0'
     ,timer_cnt_o           => open
-    ,it_o                  => its_o(BEDLAM_IT_TIMER)
+    ,it_o                  => its(BEDLAM_IT_TIMER)
     );
 
   -----------------------------------------------------------------------------
@@ -373,6 +404,21 @@ begin  -- architecture rtl
     ,sbi_ini_i             => target_inis(TARGET_SPINLOCK)
     ,sbi_tgt_o             => target_tgts(TARGET_SPINLOCK)
     );
+
+  -----------------------------------------------------------------------------
+  -- Interrupts : the compute clusters synchronize them on their clock, so they
+  -- come from registers (no glitch)
+  -----------------------------------------------------------------------------
+  p_its : process (clk_i, arst_b_i) is
+  begin
+    if arst_b_i = '0'
+    then
+      its_o <= (its_o'range => '0');
+    elsif rising_edge(clk_i)
+    then
+      its_o <= its;
+    end if;
+  end process p_its;
 
   -----------------------------------------------------------------------------
   -- Links : wires between the opposite faces. The clusters on each side are

@@ -14,6 +14,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Clock of the other clusters, scenario reset
 -- 2027-01-01  1.1      mrosiere Scenarios debug_*
 -------------------------------------------------------------------------------
 
@@ -42,7 +43,7 @@ use     work.tb_Bedlam_compute_debug_pkg.all;
 
 package tb_Bedlam_compute_tests_pkg is
 
-  constant C_TESTS : string := "boot,stack,ram,ext,local,in,in_wait,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset,isa,cycles";
+  constant C_TESTS : string := "boot,stack,ram,ext,local,in,in_wait,reset,gic,swirq,link,debug_halt,debug_reset,debug_bus,debug_bus_reset,isa,cycles";
 
   -- Run the scenario name
   procedure run_test
@@ -52,7 +53,8 @@ package tb_Bedlam_compute_tests_pkg is
     ;constant alu_width  : in    positive
     ;constant shift_step : in    positive
     ;constant rf_read_ports : in positive
-    ;signal   clk        : in    std_logic
+    ;signal   clk        : in    std_logic -- Clock of the other clusters
+    ;signal   arst_b     : out   std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
     ;signal   ext_cs     : in    std_logic
@@ -113,12 +115,11 @@ package body tb_Bedlam_compute_tests_pkg is
   end procedure test_ext;
 
   -----------------------------------------------------------------------------
-  -- gic : pulse of one cycle on the lines 0 to nb_hart-1, only the hart that
-  -- unmasks the line serves it. Then line 5, unmasked by every hart
+  -- gic : pulse of two cycles on the lines 0 to nb_hart-1, at another time than
+  -- the edges of the clock. Only the hart that unmasks the line serves it. Then line 5, unmasked by every hart
   -----------------------------------------------------------------------------
   procedure test_gic
     (constant nb_hart    : in    positive
-    ;signal   clk        : in    std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
     ) is
@@ -127,11 +128,10 @@ package body tb_Bedlam_compute_tests_pkg is
 
     procedure pulse(constant line : in natural) is
     begin
-      wait until falling_edge(clk);
       its(line) <= '1';
-      wait until falling_edge(clk);
+      wait for 2*C_CLK_PERIOD;
       its(line) <= '0';
-      wait for C_LATENCY;
+      wait for C_LATENCY + 3 ns;
     end procedure pulse;
 
     -- Report of a hart : number of interrupts, lines served
@@ -177,7 +177,8 @@ package body tb_Bedlam_compute_tests_pkg is
   end procedure test_swirq;
 
   -----------------------------------------------------------------------------
-  -- cycles : time of the additions and of the shifts, without the marks
+  -- cycles : time of the additions and of the shifts, without the marks.
+  -- A mark crosses the clocks : its time changes by one cycle of each clock
   -----------------------------------------------------------------------------
   procedure test_cycles
     (constant alu_width  : in    positive
@@ -185,14 +186,21 @@ package body tb_Bedlam_compute_tests_pkg is
     ;constant rf_read_ports : in positive
     ;signal   ext        : in    ext_t
     ) is
+    constant C_MARGIN    : time := 4*(C_CLK_PERIOD + C_ICN_MAX); -- Less than one cycle per instruction
     variable marks       : marks_t;
+
+    procedure check_time(constant duration : in time; constant cycles : in positive; constant msg : in string) is
+      constant C_EXP     : time := C_NB_INST*cycles*C_CLK_PERIOD;
+    begin
+      check_value_in_range(duration - (marks(4)-marks(3)), C_EXP - C_MARGIN, C_EXP + C_MARGIN, TB_ERROR, msg, C_TB_SCOPE);
+    end procedure check_time;
   begin
     for i in marks'range loop
       wait until unsigned(ext.verdict(0)) = i for C_TIMEOUT;
       marks(i) := now;
     end loop;
-    check_value(marks(5)-marks(4) - (marks(4)-marks(3)), C_NB_INST*add_cycles  (alu_width, rf_read_ports)*C_CLK_PERIOD, TB_ERROR, "Time of the additions", C_TB_SCOPE);
-    check_value(marks(6)-marks(5) - (marks(4)-marks(3)), C_NB_INST*shift_cycles(alu_width, shift_step   )*C_CLK_PERIOD, TB_ERROR, "Time of the shifts", C_TB_SCOPE);
+    check_time(marks(5)-marks(4), add_cycles  (alu_width, rf_read_ports), "Time of the additions");
+    check_time(marks(6)-marks(5), shift_cycles(alu_width, shift_step   ), "Time of the shifts");
   end procedure test_cycles;
 
   -----------------------------------------------------------------------------
@@ -203,7 +211,8 @@ package body tb_Bedlam_compute_tests_pkg is
     ;constant alu_width  : in    positive
     ;constant shift_step : in    positive
     ;constant rf_read_ports : in positive
-    ;signal   clk        : in    std_logic
+    ;signal   clk        : in    std_logic -- Clock of the other clusters
+    ;signal   arst_b     : out   std_logic
     ;signal   its        : out   std_logic_vector
     ;signal   ext        : in    ext_t
     ;signal   ext_cs     : in    std_logic
@@ -219,7 +228,8 @@ package body tb_Bedlam_compute_tests_pkg is
     elsif string_eq(name, "local"      ) then check_verdict(nb_hart, C_PASS, ext);
     elsif string_eq(name, "in"         ) then test_in      (nb_hart, clk, ext, sbi_if);
     elsif string_eq(name, "in_wait"    ) then test_in_wait (nb_hart, clk, ext, ext_cs, ext_hold, sbi_if);
-    elsif string_eq(name, "gic"        ) then test_gic     (nb_hart, clk, its, ext);
+    elsif string_eq(name, "reset"      ) then test_reset   (nb_hart, clk, arst_b, ext, ext_cs, sbi_if);
+    elsif string_eq(name, "gic"        ) then test_gic     (nb_hart, its, ext);
     elsif string_eq(name, "swirq"      ) then test_swirq   (nb_hart, ext);
     elsif string_eq(name, "link"       ) then check_verdict(nb_hart, C_PASS, ext);
     elsif string_eq(name, "debug_halt" ) then test_debug_halt (nb_hart, ext, jtag_if);

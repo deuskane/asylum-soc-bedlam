@@ -161,10 +161,14 @@ component Bedlam_compute is
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
-    (clk_i            : in  std_logic
+    (clk_i            : in  std_logic -- Clock of the cluster
     ;arst_b_i         : in  std_logic -- asynchronous reset
 
-    -- Interrupts of the other clusters, synchronous to clk_i
+    -- Clock of the bus between the clusters (sbi_*) and of the links (link_*)
+    ;clk_icn_i        : in  std_logic
+    ;arst_b_icn_i     : in  std_logic -- asynchronous reset
+
+    -- Interrupts of the other clusters : levels from registers of any clock
     ;its_i            : in  std_logic_vector(BEDLAM_COMPUTE_NB_ITS-1 downto 0)
 
     -- To the other clusters
@@ -203,8 +207,13 @@ component Bedlam_connectivity is
     ;FIFO_DEPTH       : positive               := 4          -- Depth of each FIFO of the UART, the SPI and the I2C, a power of 2
     );
   port
-    (clk_i            : in  std_logic
+    (clk_i            : in  std_logic -- Clock of the cluster
     ;arst_b_i         : in  std_logic -- asynchronous reset
+
+    -- Clock of the bus between the clusters (sbi_*). The links are wires, on
+    -- the same clock
+    ;clk_icn_i        : in  std_logic
+    ;arst_b_icn_i     : in  std_logic -- asynchronous reset
 
     -- From the compute clusters. Every access is for this cluster : only the
     -- offset of the address is decoded
@@ -212,7 +221,7 @@ component Bedlam_connectivity is
                                       wdata(SBI_DATA_WIDTH   -1 downto 0))
     ;sbi_tgt_o        : out sbi_tgt_t(rdata(SBI_DATA_WIDTH   -1 downto 0))
 
-    -- Interrupts to the compute clusters (BEDLAM_IT_*), synchronous to clk_i
+    -- Interrupts to the compute clusters (BEDLAM_IT_*) : levels, registers of clk_i
     ;its_o            : out std_logic_vector(BEDLAM_CONNECTIVITY_NB_ITS-1 downto 0)
 
     -- Links of the compute clusters, one per face (BEDLAM_NORTH,
@@ -257,7 +266,7 @@ end component Bedlam_connectivity;
 
 component Bedlam_top is
   generic
-    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_i in Hz
+    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_connectivity_i in Hz
     ;BAUD_RATE        : positive               := 115_200    -- UART baud rate after the reset
     ;NB_HART          : positive               := 2          -- Number of harts
     ;RAM_DEPTH        : positive               := 1024       -- Size of the RAM in bytes, a power of 2
@@ -279,8 +288,12 @@ component Bedlam_top is
     ;SIM_RANDOM_INIT  : boolean                := false      -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
-    (clk_i            : in    std_logic
-    ;arst_b_i         : in    std_logic -- asynchronous reset, its end is resynchronized
+    -- Clocks, without any relation between them
+    (clk_compute_i    : in    std_logic -- Compute cluster : harts, RAM, debug unit
+    ;clk_icn_i        : in    std_logic -- Bus between the clusters
+    ;clk_connectivity_i : in  std_logic -- Connectivity cluster : peripherals
+
+    ;arst_b_i         : in    std_logic -- asynchronous reset, its end is resynchronized on each clock
 
     -- GPIO : bank b is 8*b+7 downto 8*b, inputs after the reset
     ;gpio_io          : inout std_logic_vector(8*NB_GPIO-1 downto 0)

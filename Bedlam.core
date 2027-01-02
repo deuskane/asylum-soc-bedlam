@@ -42,9 +42,14 @@ CAPI=2:
 # 2027-01-02  0.8.0    mrosiere Bedlam_top : connectivity cluster at (0,0), compute
 #                               cluster at (1,0). The peripherals are at 0x0080_0000
 # 2027-01-02  0.9.0    mrosiere Interrupt of the I2C : line 4 of its_o (5 lines, was 4)
+# 2027-01-02  0.10.0   mrosiere Globally asynchronous, locally synchronous : a clock per
+#                               cluster, and one for the bus and the links between
+#                               them (clk_icn_i, arst_b_icn_i). Bedlam_top :
+#                               clk_compute_i, clk_icn_i, clk_connectivity_i (was
+#                               clk_i)
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.9.0
+name        : asylum:soc:Bedlam:0.10.0
 description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================
@@ -97,7 +102,7 @@ filesets:
       - ">=asylum:utils:generators:2.13.0"    # rvcc_gen : start_file, link_file
       - ">=asylum:utils:pkg:1.14.0"           # sbi_addrs_t of any width
       - ">=asylum:target:techmap:1.0.0"       # Pads, synchronizers
-      - ">=asylum:infrastructure:icn:1.5.0"   # Addresses of any width
+      - ">=asylum:infrastructure:icn:1.6.0"   # sbi_cdc
       - ">=asylum:processor:WardRV:1.8.16"    # NB_HART of WardRV_debug
       - ">=asylum:debug:jtag:1.4.0"           # JTAG_INI_NULL
       - ">=asylum:system:GIC:3.0.0"
@@ -110,7 +115,7 @@ filesets:
       - ">=asylum:component:PWM:1.0.0"
       - ">=asylum:component:crc:1.2.0"
       - ">=asylum:system:spinlock:1.0.2"
-      - ">=asylum:system:mailbox:1.2.0"       # sbi_mailbox_axis
+      - ">=asylum:system:mailbox:2.0.0"       # Two clocks in sbi_mailbox_axis
 
   #---------------------------------------
   sim_common:
@@ -358,6 +363,14 @@ targets:
     parameters      : [TEST=ext, NB_HART=2]
 
   #---------------------------------------
+  sim_compute_2h_ext_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses outside the cluster, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_ext.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=ext, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
   sim_compute_2h_local :
   #---------------------------------------
     << : *sim_compute
@@ -374,12 +387,44 @@ targets:
     parameters      : [TEST=in, NB_HART=2]
 
   #---------------------------------------
+  sim_compute_2h_in_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
   sim_compute_2h_in_wait :
   #---------------------------------------
     << : *sim_compute
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them
     generate        : [gen_csr, gen_esw : {file : esw/test/test_in_wait.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=in_wait, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_in_wait_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - accesses from the other clusters while every hart waits for them, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in_wait.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=in_wait, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_compute_2h_reset :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster alone during the accesses of the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_reset_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - reset of the cluster alone during the accesses of the clusters, slow clock of the bus between the clusters
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_in.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=reset, NB_HART=2, ICN_PERIOD=53]
 
   #---------------------------------------
   sim_compute_2h_gic :
@@ -404,6 +449,14 @@ targets:
     description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, interrupt of the links
     generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=link, NB_HART=2]
+
+  #---------------------------------------
+  sim_compute_2h_link_icn_slow :
+  #---------------------------------------
+    << : *sim_compute
+    description     : Simulation of Bedlam_compute (UVVM) - 2 harts - mailbox of each face, slow clock of the links
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_link.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=link, NB_HART=2, ICN_PERIOD=53]
 
   #---------------------------------------
   sim_compute_2h_isa :
@@ -745,6 +798,13 @@ targets:
     parameters      : [TEST=map]
 
   #---------------------------------------
+  sim_connectivity_map_icn_slow :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - registers of each peripheral at their address, slow clock of the bus
+    parameters      : [TEST=map, ICN_PERIOD=53]
+
+  #---------------------------------------
   sim_connectivity_reset :
   #---------------------------------------
     << : *sim_connectivity
@@ -752,11 +812,25 @@ targets:
     parameters      : [TEST=reset]
 
   #---------------------------------------
+  sim_connectivity_reset_icn_slow :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - reset values, slow clock of the bus
+    parameters      : [TEST=reset, ICN_PERIOD=53]
+
+  #---------------------------------------
   sim_connectivity_gpio :
   #---------------------------------------
     << : *sim_connectivity
     description     : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank
     parameters      : [TEST=gpio]
+
+  #---------------------------------------
+  sim_connectivity_gpio_icn_slow :
+  #---------------------------------------
+    << : *sim_connectivity
+    description     : Simulation of Bedlam_connectivity (UVVM) - pins and interrupts of each bank, slow clock of the bus
+    parameters      : [TEST=gpio, ICN_PERIOD=53]
 
   #---------------------------------------
   sim_connectivity_uart :
@@ -821,7 +895,7 @@ targets:
   sim_mesh_link : &sim_mesh
   #---------------------------------------
     << : *default
-    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, faces without neighbor, one clock per cluster
     filesets_append : [sim_mesh]
     toplevel        : tb_Bedlam_mesh
     generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_link.c, cflags : -Iesw/include -DNB_HART=1}]
@@ -837,6 +911,22 @@ targets:
     << : *sim_mesh
     description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, peripheral shared with a spinlock
     generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_bus.c, cflags : -Iesw/include -DNB_HART=1}]
+
+  #---------------------------------------
+  sim_mesh_bus_icn_slow :
+  #---------------------------------------
+    << : *sim_mesh
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - RAM and interrupts of the other clusters, slow clock of the bus
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_bus.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_mesh_link_icn_slow :
+  #---------------------------------------
+    << : *sim_mesh
+    description     : Simulation of 4 compute clusters around a connectivity cluster (UVVM) - bytes exchanged through it, slow clock of the links
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_mesh_link.c, cflags : -Iesw/include -DNB_HART=1}]
+    parameters      : [ICN_PERIOD=53]
 
   #---------------------------------------
   # tb_Bedlam_top : the harts use the pins. One target per scenario (TEST) and
@@ -869,6 +959,22 @@ targets:
     description     : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, kept whole by a lock
     generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=hello, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_hello_icn_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, slow clock of the bus
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_top_2h_hello_compute_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - a line of each hart on the UART, slow clock of the harts
+    generate        : [gen_csr, gen_esw : {file : esw/demo/hello.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=hello, NB_HART=2, COMPUTE_PERIOD=61]
 
   #---------------------------------------
   sim_top_4h_hello :
@@ -925,6 +1031,30 @@ targets:
     description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO
     generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
     parameters      : [TEST=gpio, NB_HART=2]
+
+  #---------------------------------------
+  sim_top_2h_gpio_same_clock :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, the same clock everywhere
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2, COMPUTE_PERIOD=20, ICN_PERIOD=20, CONNECTIVITY_PERIOD=20]
+
+  #---------------------------------------
+  sim_top_2h_gpio_icn_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, slow clock of the bus
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2, ICN_PERIOD=53]
+
+  #---------------------------------------
+  sim_top_2h_gpio_compute_slow :
+  #---------------------------------------
+    << : *sim_top
+    description     : Simulation of Bedlam_top (UVVM) - 2 harts - pins and interrupt of the GPIO, slow clock of the harts
+    generate        : [gen_csr, gen_esw : {file : esw/test/test_top_gpio.c, cflags : -Iesw/include -DNB_HART=2}]
+    parameters      : [TEST=gpio, NB_HART=2, COMPUTE_PERIOD=61]
 
   #---------------------------------------
   sim_top_2h_uart :
@@ -1068,6 +1198,30 @@ parameters :
     description : Read ports of the registers of the harts
     datatype    : int
     default     : 2
+    paramtype   : generic
+
+  #---------------------------------------
+  COMPUTE_PERIOD :
+  #---------------------------------------
+    description : Period in ns of the clock of the compute cluster (tb_Bedlam_top)
+    datatype    : int
+    default     : 17
+    paramtype   : generic
+
+  #---------------------------------------
+  ICN_PERIOD :
+  #---------------------------------------
+    description : Period in ns of the clock of the bus and of the links between the clusters (testbenches)
+    datatype    : int
+    default     : 13
+    paramtype   : generic
+
+  #---------------------------------------
+  CONNECTIVITY_PERIOD :
+  #---------------------------------------
+    description : Period in ns of the clock of the connectivity cluster (tb_Bedlam_top)
+    datatype    : int
+    default     : 25
     paramtype   : generic
 
   TEST :

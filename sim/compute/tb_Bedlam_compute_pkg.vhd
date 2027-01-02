@@ -13,6 +13,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
+-- 2027-01-02  1.1      mrosiere Clock of the other clusters
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -28,7 +29,10 @@ use     asylum.Bedlam_pkg.all;
 package tb_Bedlam_compute_pkg is
 
   constant C_TB_SCOPE    : string := "TB_BEDLAM_COMPUTE";
-  constant C_CLK_PERIOD  : time   := 20 ns;
+  constant C_CLK_PERIOD  : time   := 20 ns;  -- Clock of the DUT
+  constant C_ICN_MIN     : time   := 13 ns;  -- Fastest clock of the other clusters
+  constant C_ICN_MAX     : time   := 53 ns;  -- Slowest one
+  constant C_RESET       : time   := 6*C_ICN_MAX; -- More than 5 cycles of the slowest clock
   constant C_TIMEOUT     : time   := 5 ms;
 
   subtype  byte_t is std_logic_vector( 8-1 downto 0);

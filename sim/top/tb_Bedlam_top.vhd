@@ -11,6 +11,7 @@
 --              esw/test/test_top_<TEST>.c.
 --              The GPIO bank 2 gives the verdict of the harts
 --              (esw/include/test_top.h).
+--              The three clocks have no relation
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
@@ -18,6 +19,7 @@
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-02  1.1      mrosiere Scenarios isa and cycles
+-- 2027-01-02  1.2      mrosiere Three clocks
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -49,6 +51,9 @@ entity tb_Bedlam_top is
   generic
     (TEST             : string   := "hello"
     ;NB_HART          : positive := 2       -- Harts of the DUT, also NB_HART of the program
+    ;COMPUTE_PERIOD   : positive := 17      -- Period in ns of each clock
+    ;ICN_PERIOD       : positive := 13
+    ;CONNECTIVITY_PERIOD : positive := 25
     ;DEBUG_ENABLE     : boolean  := false
     ;RV32E            : boolean  := false  -- Options of the harts, and -march of the program
     ;ZMMUL            : boolean  := false
@@ -65,8 +70,11 @@ architecture sim of tb_Bedlam_top is
   constant C_TB_SCOPE    : string    := "TB_BEDLAM_TOP";
 
   -- Generics of the DUT, other values than the default ones
-  constant C_CLOCK_FREQ  : positive  := 40_000_000;
-  constant C_CLK_PERIOD  : time      := 1 sec / C_CLOCK_FREQ;
+  constant C_CLOCK_FREQ  : positive  := 1_000_000_000 / CONNECTIVITY_PERIOD;
+  constant C_COMPUTE_PERIOD : time   := COMPUTE_PERIOD      * 1 ns;
+  constant C_ICN_PERIOD  : time      := ICN_PERIOD          * 1 ns;
+  constant C_CLK_PERIOD  : time      := CONNECTIVITY_PERIOD * 1 ns; -- Peripherals
+  constant C_RESET       : time      := 6*maximum(C_COMPUTE_PERIOD, maximum(C_ICN_PERIOD, C_CLK_PERIOD));
   constant C_BAUD_RATE   : positive  := 1_000_000;
   constant C_BAUD_PERIOD : time      := 1 sec / C_BAUD_RATE;
   constant C_FIFO_DEPTH  : positive  := 8;
@@ -82,7 +90,9 @@ architecture sim of tb_Bedlam_top is
   -- Pins that nobody drives
   constant C_OPEN        : byte_t    := (others => 'L');
 
-  signal   clk           : std_logic := '0';
+  signal   clk_compute   : std_logic := '0';
+  signal   clk_icn       : std_logic := '0';
+  signal   clk           : std_logic := '0'; -- Peripherals
   signal   clk_ena       : boolean   := true;
   signal   arst_b        : std_logic := '0';
 
@@ -109,7 +119,9 @@ architecture sim of tb_Bedlam_top is
 
 begin
 
-  clock_generator(clk, clk_ena, C_CLK_PERIOD, "TB Clock");
+  clock_generator(clk_compute, clk_ena, C_COMPUTE_PERIOD, "Clock of the compute cluster");
+  clock_generator(clk_icn    , clk_ena, C_ICN_PERIOD    , "Clock of the bus between the clusters");
+  clock_generator(clk        , clk_ena, C_CLK_PERIOD    , "Clock of the connectivity cluster");
 
   -----------------------------------------------------------------------------
   -- DUT
@@ -131,7 +143,9 @@ begin
     ,SIM_RANDOM_INIT  => true
     )
     port map
-    (clk_i            => clk
+    (clk_compute_i    => clk_compute
+    ,clk_icn_i        => clk_icn
+    ,clk_connectivity_i => clk
     ,arst_b_i         => arst_b
     ,gpio_io          => gpio
     ,uart_tx_o        => uart_tx
@@ -250,17 +264,25 @@ begin
     end procedure test_hello;
 
     ---------------------------------------------------------------------------
-    -- cycles : time of the additions and of the shifts, without the marks
+    -- cycles : time of the additions and of the shifts, without the marks.
+    -- A mark crosses the clocks : its time changes by one cycle of each clock
     ---------------------------------------------------------------------------
     procedure test_cycles is
+      constant C_MARGIN : time := 4*(C_COMPUTE_PERIOD + C_ICN_PERIOD + C_CLK_PERIOD); -- Less than one cycle per instruction
       variable marks    : marks_t;
+
+      procedure check_time(constant duration : in time; constant cycles : in positive; constant msg : in string) is
+        constant C_EXP  : time := C_NB_INST*cycles*C_COMPUTE_PERIOD;
+      begin
+        check_value_in_range(duration - (marks(4)-marks(3)), C_EXP - C_MARGIN, C_EXP + C_MARGIN, error, msg, C_TB_SCOPE);
+      end procedure check_time;
     begin
       for i in marks'range loop
         wait until unsigned(to_x01(gpio_verdict)) = i for C_TIMEOUT;
         marks(i) := now;
       end loop;
-      check_value(marks(5)-marks(4) - (marks(4)-marks(3)), C_NB_INST*add_cycles  (ALU_WIDTH, RF_READ_PORTS)*C_CLK_PERIOD, error, "Time of the additions", C_TB_SCOPE);
-      check_value(marks(6)-marks(5) - (marks(4)-marks(3)), C_NB_INST*shift_cycles(ALU_WIDTH, SHIFT_STEP   )*C_CLK_PERIOD, error, "Time of the shifts", C_TB_SCOPE);
+      check_time(marks(5)-marks(4), add_cycles  (ALU_WIDTH, RF_READ_PORTS), "Time of the additions");
+      check_time(marks(6)-marks(5), shift_cycles(ALU_WIDTH, SHIFT_STEP   ), "Time of the shifts");
     end procedure test_cycles;
 
     ---------------------------------------------------------------------------
@@ -428,14 +450,14 @@ begin
     begin
       check_started;
 
-      -- The start of the reset does not wait for the clock
+      -- The start of the reset does not wait for the clock of the pins
       wait until rising_edge(clk);
       wait for C_CLK_PERIOD/4;
       arst_b <= '0';
       wait for C_CLK_PERIOD/8;
       check_in_reset;
 
-      wait for 5*C_CLK_PERIOD;
+      wait for C_RESET;
       check_in_reset;
       arst_b <= '1';
       check_started;
@@ -481,8 +503,7 @@ begin
 
     gpio   <= (others => 'Z');
     i2c_if <= init_i2c_if_signals(VOID);
-    wait for 5*C_CLK_PERIOD;
-    wait until falling_edge(clk);
+    wait for C_RESET;
     arst_b <= '1';
 
     if    TEST = "hello"       then test_hello;

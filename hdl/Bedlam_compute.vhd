@@ -20,6 +20,9 @@
 --              harts : hart h of the debugger is hart h of the cluster. It is
 --              also a master of the bus : the debugger accesses the
 --              bus without the harts, while they run.
+--              The cluster has its own clock, clk_i. The bus between the
+--              clusters and the links are on clk_icn_i : the crossings are here
+--              (sbi_cdc, FIFOs of the mailboxes, synchronizers of the GICs).
 -------------------------------------------------------------------------------
 -- Copyright (c) 2027
 -------------------------------------------------------------------------------
@@ -37,6 +40,8 @@
 -- 2027-01-01  1.5      mrosiere ndmreset_o
 -- 2027-01-02  1.6      mrosiere Options of the harts : RV32E, ZMMUL, M, C, ALU_WIDTH,
 --                               SHIFT_STEP, RF_READ_PORTS
+-- 2027-01-02  2.0      mrosiere The bus to the other clusters, the links (clk_icn_i) and
+--                               the interrupts are asynchronous to clk_i
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -84,10 +89,14 @@ entity Bedlam_compute is
     ;SIM_RANDOM_INIT  : boolean                := false -- Simulation only : pseudo-random initial content of the RAM (else 'U')
     );
   port
-    (clk_i            : in  std_logic
+    (clk_i            : in  std_logic -- Clock of the cluster
     ;arst_b_i         : in  std_logic -- asynchronous reset
 
-    -- Interrupts of the other clusters, synchronous to clk_i
+    -- Clock of the bus between the clusters (sbi_*) and of the links (link_*)
+    ;clk_icn_i        : in  std_logic
+    ;arst_b_icn_i     : in  std_logic -- asynchronous reset
+
+    -- Interrupts of the other clusters : levels from registers of any clock
     ;its_i            : in  std_logic_vector(BEDLAM_COMPUTE_NB_ITS-1 downto 0)
 
     -- To the other clusters
@@ -194,6 +203,13 @@ architecture rtl of Bedlam_compute is
                                                                     wdata(SBI_DATA_WIDTH     -1 downto 0));
   signal   target_tgts           : sbi_tgts_t(NB_TARGET-1 downto 0)(rdata(SBI_DATA_WIDTH     -1 downto 0));
 
+  -- Other clusters : the same accesses on each side of sbi_cdc
+  signal   in_ini                : sbi_ini_t(addr (BEDLAM_OFFSET_WIDTH-1 downto 0), -- clk_icn_i
+                                             wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   out_ini               : sbi_ini_t(addr (BEDLAM_ADDR_WIDTH  -1 downto 0), -- clk_i
+                                             wdata(SBI_DATA_WIDTH     -1 downto 0));
+  signal   out_tgt               : sbi_tgt_t(rdata(SBI_DATA_WIDTH     -1 downto 0));
+
   signal   id                    : cluster_id_hw2sw_t;
 
   -- Mailboxes of the faces : nothing to read
@@ -202,6 +218,9 @@ architecture rtl of Bedlam_compute is
   -- Reset of the cluster, without its debug unit
   signal   ndmreset              : std_logic; -- Request of the debugger
   signal   sys_arst_b            : std_logic;
+
+  -- Lines of the GIC to synchronize : the inputs of the cluster
+  constant GIC_ITS_SYNC          : std_logic_vector(BEDLAM_GIC_SWIRQ downto 0) := (BEDLAM_COMPUTE_NB_ITS-1 downto 0 => '1', others => '0');
 
   -- Harts <-> debug unit
   signal   dbg_hart_reqs         : dbg_hart_reqs_t(NB_HART-1 downto 0);
@@ -278,7 +297,7 @@ begin  -- architecture rtl
     ins_GIC : sbi_GIC
       generic map
       (NAME              => "GIC" & integer'image(h)
-      ,ITS_SYNC_ENABLE   => (its'range => '0')
+      ,ITS_SYNC_ENABLE   => GIC_ITS_SYNC
       )
       port map
       (clk_i             => clk_i
@@ -339,14 +358,28 @@ begin  -- architecture rtl
   end generate gen_master;
 
   -----------------------------------------------------------------------------
-  -- From the other clusters
+  -- From the other clusters : clk_icn_i -> clk_i
   -----------------------------------------------------------------------------
-  local_inis(LOCAL_IN).cs    <= sbi_ini_i.cs;
-  local_inis(LOCAL_IN).re    <= sbi_ini_i.re;
-  local_inis(LOCAL_IN).we    <= sbi_ini_i.we;
-  local_inis(LOCAL_IN).addr  <= sbi_ini_i.addr(BEDLAM_OFFSET_WIDTH-1 downto 0);
-  local_inis(LOCAL_IN).wdata <= sbi_ini_i.wdata;
-  sbi_tgt_o                  <= local_tgts(LOCAL_IN);
+  in_ini.cs    <= sbi_ini_i.cs;
+  in_ini.re    <= sbi_ini_i.re;
+  in_ini.we    <= sbi_ini_i.we;
+  in_ini.addr  <= sbi_ini_i.addr(BEDLAM_OFFSET_WIDTH-1 downto 0);
+  in_ini.wdata <= sbi_ini_i.wdata;
+
+  ins_in_cdc : sbi_cdc
+    generic map
+    (NAME                   => "IN_COMPUTE"
+    )
+    port map
+    (s_clk_i                => clk_icn_i
+    ,s_arst_b_i             => arst_b_icn_i
+    ,s_sbi_ini_i            => in_ini
+    ,s_sbi_tgt_o            => sbi_tgt_o
+    ,m_clk_i                => clk_i
+    ,m_arst_b_i             => sys_arst_b
+    ,m_sbi_ini_o            => local_inis(LOCAL_IN)
+    ,m_sbi_tgt_i            => local_tgts(LOCAL_IN)
+    );
 
   -----------------------------------------------------------------------------
   -- Local bus. Round-robin : every master gets its turn, whatever the accesses
@@ -378,7 +411,7 @@ begin  -- architecture rtl
   -----------------------------------------------------------------------------
   -- To the other clusters, one access at a time. Not through the local bus :
   -- two clusters that access each other would both keep their local bus, and
-  -- wait for the one of the other forever
+  -- wait for the one of the other forever. Then clk_i -> clk_icn_i
   -----------------------------------------------------------------------------
   ins_out : sbi_icn_mux_mst
     generic map
@@ -392,8 +425,23 @@ begin  -- architecture rtl
     ,arst_b_i               => sys_arst_b
     ,sbi_inis_i             => out_inis
     ,sbi_tgts_o             => out_tgts
-    ,sbi_ini_o              => sbi_ini_o
-    ,sbi_tgt_i              => sbi_tgt_i
+    ,sbi_ini_o              => out_ini
+    ,sbi_tgt_i              => out_tgt
+    );
+
+  ins_out_cdc : sbi_cdc
+    generic map
+    (NAME                   => "OUT_COMPUTE"
+    )
+    port map
+    (s_clk_i                => clk_i
+    ,s_arst_b_i             => sys_arst_b
+    ,s_sbi_ini_i            => out_ini
+    ,s_sbi_tgt_o            => out_tgt
+    ,m_clk_i                => clk_icn_i
+    ,m_arst_b_i             => arst_b_icn_i
+    ,m_sbi_ini_o            => sbi_ini_o
+    ,m_sbi_tgt_i            => sbi_tgt_i
     );
 
   -----------------------------------------------------------------------------
@@ -433,7 +481,7 @@ begin  -- architecture rtl
 
   -----------------------------------------------------------------------------
   -- Links : one mailbox per face. Accesses without wait : a neighbor that does
-  -- not read cannot stop the bus
+  -- not read cannot stop the bus. Their FIFOs are between clk_i and clk_icn_i
   -----------------------------------------------------------------------------
   gen_link : for f in 0 to BEDLAM_NB_FACE-1 generate
     ins_link : sbi_mailbox_axis
@@ -449,6 +497,8 @@ begin  -- architecture rtl
       ,arst_b_i          => sys_arst_b
       ,sbi_ini_i         => target_inis(TARGET_LINK+f)
       ,sbi_tgt_o         => target_tgts(TARGET_LINK+f)
+      ,axis_clk_i        => clk_icn_i
+      ,axis_arst_b_i     => arst_b_icn_i
       ,m_axis_tdata_o    => link_tx_ini_o(f).tdata
       ,m_axis_tvalid_o   => link_tx_ini_o(f).tvalid
       ,m_axis_tready_i   => link_tx_tgt_i(f).tready
