@@ -447,7 +447,7 @@ begin
       jtag_reset   ("Test-Logic-Reset", jtag_if, C_TB_SCOPE, config => C_JTAG_CONFIG);
       check_value  (jtag_tdo, 'H', MATCH_EXACT, error, "JTAG : TDO not driven outside of a scan", C_TB_SCOPE);
       jtag_write_ir(JTAG_IR_IDCODE, "idcode", jtag_if, C_TB_SCOPE, config => C_JTAG_CONFIG);
-      jtag_check_dr(x"00000000", x"1B000001", "IDCODE of the cluster (0,0)", jtag_if, error, C_TB_SCOPE, config => C_JTAG_CONFIG);
+      jtag_check_dr(x"00000000", x"1B010001", "IDCODE of the cluster (1,0)", jtag_if, error, C_TB_SCOPE, config => C_JTAG_CONFIG);
 
       dmi_write(DM_DMCONTROL, C_NOREQ   , jtag_if);
       dmi_write(DM_DMCONTROL, C_NDMRESET, jtag_if);
@@ -463,7 +463,7 @@ begin
     procedure test_debug_bus is
       function gpio_addr(bank : natural; reg : unsigned) return bedlam_addr_t is
       begin
-        return x"10800000" or bedlam_addr_t(to_unsigned(BEDLAM_GPIO_OFFSET + 4*bank + to_integer(reg), BEDLAM_ADDR_WIDTH));
+        return x"00800000" or bedlam_addr_t(to_unsigned(BEDLAM_GPIO_OFFSET + 4*bank + to_integer(reg), BEDLAM_ADDR_WIDTH));
       end function gpio_addr;
     begin
       check_started;

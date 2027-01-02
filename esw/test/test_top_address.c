@@ -14,6 +14,7 @@
 // Revisions  :
 // Date        Version  Author   Description
 // 2027-01-01  1.0      mrosiere Created
+// 2027-01-02  1.1      mrosiere Peripherals in the cluster (0,0)
 //-----------------------------------------------------------------------------
 
 #include "spinlock.h"
@@ -32,15 +33,15 @@ void main(void)
 {
   uint8_t i;
 
-  test_check(1,cluster_x() == 0 && cluster_y() == 0);
+  test_check(1,cluster_x() == 1 && cluster_y() == 0);
 
-  // No cluster at (1,1), (2,0), (3,0), (0,1), (9,0)
+  // No cluster at (1,1), (2,0), (4,0), (8,0), (0,1)
   PORT_WR(PERIOD(1,1),PWM_PERIOD,0x11);
   PORT_WR(PERIOD(2,0),PWM_PERIOD,0x20);
-  PORT_WR(PERIOD(3,0),PWM_PERIOD,0x30);
+  PORT_WR(PERIOD(4,0),PWM_PERIOD,0x40);
+  PORT_WR(PERIOD(8,0),PWM_PERIOD,0x80);
   PORT_WR(PERIOD(0,1),PWM_PERIOD,0x01);
-  PORT_WR(PERIOD(9,0),PWM_PERIOD,0x90);
-  test_check(2,PORT_RD(PERIOD(1,0),PWM_PERIOD) == 0xFF);
+  test_check(2,PORT_RD(PERIOD(0,0),PWM_PERIOD) == 0xFF);
   test_check(3,PORT_RD(PERIOD(1,1),PWM_PERIOD) == 0);
   test_check(4,PORT_RD(PERIOD(2,0),PWM_PERIOD) == 0);
   test_check(5,PORT_RD(PERIOD(0,1),PWM_PERIOD) == 0);

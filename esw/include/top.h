@@ -10,6 +10,7 @@
 // Revisions  :
 // Date        Version  Author   Description
 // 2027-01-01  1.0      mrosiere Created
+// 2027-01-02  1.1      mrosiere Peripherals in the cluster (0,0)
 //-----------------------------------------------------------------------------
 
 #ifndef _top_h_
@@ -18,9 +19,9 @@
 #include "cluster.h"
 
 //--------------------------------------
-// Bedlam_top : the harts are in the cluster (0,0), the peripherals in (1,0)
+// Bedlam_top : the peripherals are in the cluster (0,0), the harts in (1,0)
 //--------------------------------------
-#define PERIPHERALS       CLUSTER_BASE(1,0)
+#define PERIPHERALS       CLUSTER_BASE(0,0)
 
 #define GPIO(_B_)         (PERIPHERALS+CONNECTIVITY_GPIO+4*(_B_))  // Bank _B_
 #define UART              (PERIPHERALS+CONNECTIVITY_UART)

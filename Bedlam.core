@@ -39,9 +39,11 @@ CAPI=2:
 # 2027-01-02  0.7.0    mrosiere Options of WardRV in Bedlam_compute and Bedlam_top :
 #                               RV32E, ZMMUL, M, C, ALU_WIDTH, SHIFT_STEP,
 #                               RF_READ_PORTS
+# 2027-01-02  0.8.0    mrosiere Bedlam_top : connectivity cluster at (0,0), compute
+#                               cluster at (1,0). The peripherals are at 0x0080_0000
 #-----------------------------------------------------------------------------
 
-name        : asylum:soc:Bedlam:0.7.0
+name        : asylum:soc:Bedlam:0.8.0
 description : SoC made of clusters, WardRV harts or peripherals
 
 #=========================================

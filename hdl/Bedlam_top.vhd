@@ -7,8 +7,8 @@
 -------------------------------------------------------------------------------
 -- Description: Top level : a compute cluster, a connectivity cluster, and the
 --              bus between them.
---                * compute      X = 0, Y = 0
---                * connectivity X = 1, Y = 0
+--                * connectivity X = 0, Y = 0
+--                * compute      X = 1, Y = 0
 --              The harts use the peripherals at the global addresses of the
 --              connectivity cluster (esw/include/top.h), and receive their
 --              interrupts.
@@ -19,6 +19,7 @@
 -- Date        Version  Author   Description
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-02  1.1      mrosiere Options of the harts
+-- 2027-01-02  1.2      mrosiere Connectivity cluster at (0,0), compute cluster at (1,0)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -98,7 +99,7 @@ architecture rtl of Bedlam_top is
   constant TARGET_CONNECTIVITY   : natural  := 0;
   constant NB_TARGET             : positive := 1;
   constant TARGET_BA             : sbi_addrs_t(NB_TARGET-1 downto 0)(BEDLAM_ADDR_WIDTH-1 downto 0) :=
-    (TARGET_CONNECTIVITY => x"10000000"); -- X = 1, Y = 0
+    (TARGET_CONNECTIVITY => x"00000000"); -- X = 0, Y = 0
 
   signal   master_inis           : sbi_inis_t(0           downto 0)(addr (BEDLAM_ADDR_WIDTH-1 downto 0),
                                                                     wdata(SBI_DATA_WIDTH   -1 downto 0));
@@ -153,7 +154,7 @@ begin  -- architecture rtl
   -----------------------------------------------------------------------------
   ins_compute : Bedlam_compute
     generic map
-    (CLUSTER_X        => 0
+    (CLUSTER_X        => 1
     ,CLUSTER_Y        => 0
     ,NB_HART          => NB_HART
     ,RAM_DEPTH        => RAM_DEPTH
