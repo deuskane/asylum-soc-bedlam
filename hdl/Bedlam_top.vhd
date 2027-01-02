@@ -10,8 +10,9 @@
 --                * connectivity X = 0, Y = 0
 --                * compute      X = 1, Y = 0
 --              Globally asynchronous, locally synchronous (GALS) : each cluster
---              has its clock, and the bus between them another one. The three
---              clocks have no relation. The crossings are in the clusters.
+--              has its clock, clk_<x>_<y>_i, and the bus between them another one,
+--              clk_icn_i. These clocks have no relation. The crossings are in
+--              the clusters.
 --              The harts use the peripherals at the global addresses of the
 --              connectivity cluster (esw/include/top.h), and receive their
 --              interrupts.
@@ -23,8 +24,8 @@
 -- 2027-01-01  1.0      mrosiere Created
 -- 2027-01-02  1.1      mrosiere Options of the harts
 -- 2027-01-02  1.2      mrosiere Connectivity cluster at (0,0), compute cluster at (1,0)
--- 2027-01-02  2.0      mrosiere Three clocks (was clk_i) : clk_compute_i, clk_icn_i and
---                               clk_connectivity_i
+-- 2027-01-02  2.0      mrosiere Three clocks (was clk_i) : clk_<x>_<y>_i of each cluster
+--                               and clk_icn_i
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -39,7 +40,7 @@ use     asylum.Bedlam_pkg.all;
 
 entity Bedlam_top is
   generic
-    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_connectivity_i in Hz
+    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_0_0_i in Hz
     ;BAUD_RATE        : positive               := 115_200    -- UART baud rate after the reset
     ;NB_HART          : positive               := 2          -- Number of harts
     ;RAM_DEPTH        : positive               := 1024       -- Size of the RAM in bytes, a power of 2
@@ -62,9 +63,9 @@ entity Bedlam_top is
     );
   port
     -- Clocks, without any relation between them
-    (clk_compute_i    : in    std_logic -- Compute cluster : harts, RAM, debug unit
+    (clk_0_0_i        : in    std_logic -- Connectivity cluster : peripherals
+    ;clk_1_0_i        : in    std_logic -- Compute cluster : harts, RAM, debug unit
     ;clk_icn_i        : in    std_logic -- Bus between the clusters
-    ;clk_connectivity_i : in  std_logic -- Connectivity cluster : peripherals
 
     ;arst_b_i         : in    std_logic -- asynchronous reset, its end is resynchronized on each clock
 
@@ -100,9 +101,9 @@ end entity Bedlam_top;
 architecture rtl of Bedlam_top is
 
   -- Resets : one per clock, released on its clock
-  signal   arst_b_compute        : std_logic; -- Also the debug unit
+  signal   arst_b_0_0            : std_logic;
+  signal   arst_b_1_0            : std_logic; -- Also the debug unit
   signal   arst_b_icn            : std_logic;
-  signal   arst_b_connectivity   : std_logic;
   signal   ndmreset              : std_logic; -- Request of the debugger
   signal   sys_arst_b            : std_logic; -- Everything but the debug unit, asynchronous
 
@@ -152,14 +153,14 @@ begin  -- architecture rtl
   -----------------------------------------------------------------------------
   sys_arst_b <= arst_b_i and not ndmreset; -- ndmreset is a register, 0 when arst_b_i = 0 : no glitch
 
-  ins_arst_b_compute : sync2dffrn
-    port map (clk_i => clk_compute_i, arst_b_i => arst_b_i, d_i => '1', q_o => arst_b_compute);
+  ins_arst_b_0_0 : sync2dffrn
+    port map (clk_i => clk_0_0_i, arst_b_i => sys_arst_b, d_i => '1', q_o => arst_b_0_0);
+
+  ins_arst_b_1_0 : sync2dffrn
+    port map (clk_i => clk_1_0_i, arst_b_i => arst_b_i, d_i => '1', q_o => arst_b_1_0);
 
   ins_arst_b_icn : sync2dffrn
     port map (clk_i => clk_icn_i, arst_b_i => sys_arst_b, d_i => '1', q_o => arst_b_icn);
-
-  ins_arst_b_connectivity : sync2dffrn
-    port map (clk_i => clk_connectivity_i, arst_b_i => sys_arst_b, d_i => '1', q_o => arst_b_connectivity);
 
   -----------------------------------------------------------------------------
   -- Compute cluster. It is the only one : nobody at the end of its links, and
@@ -183,8 +184,8 @@ begin  -- architecture rtl
     ,SIM_RANDOM_INIT  => SIM_RANDOM_INIT
     )
     port map
-    (clk_i            => clk_compute_i
-    ,arst_b_i         => arst_b_compute
+    (clk_i            => clk_1_0_i
+    ,arst_b_i         => arst_b_1_0
     ,clk_icn_i        => clk_icn_i
     ,arst_b_icn_i     => arst_b_icn
     ,its_i            => its
@@ -236,8 +237,8 @@ begin  -- architecture rtl
     ,FIFO_DEPTH       => FIFO_DEPTH
     )
     port map
-    (clk_i            => clk_connectivity_i
-    ,arst_b_i         => arst_b_connectivity
+    (clk_i            => clk_0_0_i
+    ,arst_b_i         => arst_b_0_0
     ,clk_icn_i        => clk_icn_i
     ,arst_b_icn_i     => arst_b_icn
     ,sbi_ini_i        => target_inis(TARGET_CONNECTIVITY)
@@ -275,12 +276,12 @@ begin  -- architecture rtl
   -----------------------------------------------------------------------------
   -- JTAG : TCK is resynchronized, the TAP uses it 2 to 3 clock cycles after the
   -- pin. TMS and TDI are stable at this time if TCK is below the frequency of
-  -- clk_compute_i / 8
+  -- clk_1_0_i / 8
   -----------------------------------------------------------------------------
   ins_tck_sync : sync2dffrn
     port map
-    (clk_i            => clk_compute_i
-    ,arst_b_i         => arst_b_compute
+    (clk_i            => clk_1_0_i
+    ,arst_b_i         => arst_b_1_0
     ,d_i              => jtag_tck_i
     ,q_o              => jtag_ini.tck
     );

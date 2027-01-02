@@ -45,8 +45,7 @@ CAPI=2:
 # 2027-01-02  0.10.0   mrosiere Globally asynchronous, locally synchronous : a clock per
 #                               cluster, and one for the bus and the links between
 #                               them (clk_icn_i, arst_b_icn_i). Bedlam_top :
-#                               clk_compute_i, clk_icn_i, clk_connectivity_i (was
-#                               clk_i)
+#                               clk_<x>_<y>_i of each cluster, clk_icn_i (was clk_i)
 #-----------------------------------------------------------------------------
 
 name        : asylum:soc:Bedlam:0.10.0

@@ -266,7 +266,7 @@ end component Bedlam_connectivity;
 
 component Bedlam_top is
   generic
-    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_connectivity_i in Hz
+    (CLOCK_FREQ       : positive               := 50_000_000 -- Frequency of clk_0_0_i in Hz
     ;BAUD_RATE        : positive               := 115_200    -- UART baud rate after the reset
     ;NB_HART          : positive               := 2          -- Number of harts
     ;RAM_DEPTH        : positive               := 1024       -- Size of the RAM in bytes, a power of 2
@@ -289,9 +289,9 @@ component Bedlam_top is
     );
   port
     -- Clocks, without any relation between them
-    (clk_compute_i    : in    std_logic -- Compute cluster : harts, RAM, debug unit
+    (clk_0_0_i        : in    std_logic -- Connectivity cluster : peripherals
+    ;clk_1_0_i        : in    std_logic -- Compute cluster : harts, RAM, debug unit
     ;clk_icn_i        : in    std_logic -- Bus between the clusters
-    ;clk_connectivity_i : in  std_logic -- Connectivity cluster : peripherals
 
     ;arst_b_i         : in    std_logic -- asynchronous reset, its end is resynchronized on each clock
 

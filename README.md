@@ -58,8 +58,8 @@ Top level:
 ```mermaid
 flowchart LR
   RESET["arst_b_i"] --> SYNC["One synchronizer per clock"]
-  JTAG["JTAG pins"] --> COMPUTE["Compute cluster<br>X = 1, Y = 0<br>clk_compute_i"]
-  COMPUTE --> ICN["Bus between the clusters<br>clk_icn_i"] --> CONN["Connectivity cluster<br>X = 0, Y = 0<br>clk_connectivity_i"]
+  JTAG["JTAG pins"] --> COMPUTE["Compute cluster<br>X = 1, Y = 0<br>clk_1_0_i"]
+  COMPUTE --> ICN["Bus between the clusters<br>clk_icn_i"] --> CONN["Connectivity cluster<br>X = 0, Y = 0<br>clk_0_0_i"]
   CONN -- interrupts --> COMPUTE
   CONN <--> PADS["Pads"] <--> PINS["GPIO, SPI, I2C"]
   CONN <--> PINS2["UART, PWM"]
@@ -172,9 +172,9 @@ Top level: **`Bedlam_top`** ([hdl/Bedlam_top.vhd](hdl/Bedlam_top.vhd)). An `inou
 
 | Group | Name | Direction | Type | Description |
 |-------|------|-----------|------|-------------|
-| Clocks | `clk_compute_i` | in | std_logic | Clock of the compute cluster |
+| Clocks | `clk_0_0_i` | in | std_logic | Clock of the cluster X = 0, Y = 0: connectivity, `CLOCK_FREQ` |
+| | `clk_1_0_i` | in | std_logic | Clock of the cluster X = 1, Y = 0: compute |
 | | `clk_icn_i` | in | std_logic | Clock of the bus between the clusters |
-| | `clk_connectivity_i` | in | std_logic | Clock of the connectivity cluster, `CLOCK_FREQ` |
 | Reset | `arst_b_i` | in | std_logic | Asynchronous reset, active low. Its end is resynchronized on each clock: it can come at any time. At least 5 cycles of the slowest clock |
 | GPIO | `gpio_io` | inout | std_logic_vector(8*NB_GPIO-1 downto 0) | Bank b is `8*b+7 downto 8*b`. Inputs after the reset |
 | UART | `uart_tx_o`, `uart_rx_i` | out, in | std_logic | Data |
@@ -184,7 +184,7 @@ Top level: **`Bedlam_top`** ([hdl/Bedlam_top.vhd](hdl/Bedlam_top.vhd)). An `inou
 | | `spi_io_io` | inout | std_logic_vector(7 downto 0) | 0 MOSI, 1 MISO, 2 WP#, 3 HOLD#, or the 2, 4 or 8 data lines |
 | I2C | `i2c_scl_io`, `i2c_sda_io` | inout | std_logic | Clock, data. Open drain: put pull-ups on the board |
 | PWM | `pwm_o` | out | std_logic | PWM |
-| JTAG | `jtag_tck_i`, `jtag_tms_i`, `jtag_tdi_i` | in | std_logic | TCK below the frequency of `clk_compute_i` / 8. Without debugger: TCK at 0, TMS at 1 |
+| JTAG | `jtag_tck_i`, `jtag_tms_i`, `jtag_tdi_i` | in | std_logic | TCK below the frequency of `clk_1_0_i` / 8. Without debugger: TCK at 0, TMS at 1 |
 | | `jtag_tdo_io` | inout | std_logic | `'Z'` outside of a scan, and always without `DEBUG_ENABLE` |
 
 Compute cluster: **`Bedlam_compute`** ([hdl/Bedlam_compute.vhd](hdl/Bedlam_compute.vhd)).
@@ -302,7 +302,7 @@ To add a cluster, give it a place on the grid, add it to the targets of the bus,
 
 | Clock | In `Bedlam_top` | What it drives |
 |-------|-----------------|----------------|
-| `clk_i` of each cluster | `clk_compute_i`, `clk_connectivity_i` | The whole cluster, its debug unit included |
+| `clk_i` of each cluster | `clk_<x>_<y>_i`: `clk_0_0_i`, `clk_1_0_i` | The whole cluster, its debug unit included |
 | `clk_icn_i` | `clk_icn_i` | The bus between the clusters, the links between the mailboxes |
 
 The clocks have no relation: each one can have any frequency. Every crossing is inside a cluster, so what is between the clusters has one clock only:

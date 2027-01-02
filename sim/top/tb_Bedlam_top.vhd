@@ -143,9 +143,9 @@ begin
     ,SIM_RANDOM_INIT  => true
     )
     port map
-    (clk_compute_i    => clk_compute
+    (clk_0_0_i        => clk
+    ,clk_1_0_i        => clk_compute
     ,clk_icn_i        => clk_icn
-    ,clk_connectivity_i => clk
     ,arst_b_i         => arst_b
     ,gpio_io          => gpio
     ,uart_tx_o        => uart_tx
